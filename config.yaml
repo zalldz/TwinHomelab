@@ -1,0 +1,33 @@
+modbus:
+  port: "/dev/ttyUSB0"
+  baudRate: 9600
+  parity: "none"
+  dataBits: 8
+  stopBits: 1
+  slaveId: 1
+
+mqtt:
+  host: "mqtt://127.0.0.1"
+  username: "zalld"
+  password: "p3l4cUrZ"
+  base_topic: "pm"
+
+postgres:
+  host: "127.0.0.1"
+  port: 5432
+  database: "sensors"
+  user: "admin"
+  password: "p3l4cUrZ"
+  maxPool: 5
+
+interval_ms: 10000
+device_id: 1
+
+# mapping sensor_key -> sensor_id in DB
+sensors_map:
+  voltage: 1
+  current: 2
+  power: 3
+  energy: 4
+  frequency: 5
+  pF: 6
