@@ -2,8 +2,10 @@
   "name": "pm53530",
   "version": "1.0.0",
   "description": "",
-  "main": "index.js",
+  "main": "modbus2mqtt.js",
   "scripts": {
+    "start": "node modbus2mqtt.js",
+    "db": "node mqtt2db.js",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "keywords": [],
@@ -11,6 +13,8 @@
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
+    "dotenv": "^16.4.5",
+    "express": "^5.2.1",
     "js-yaml": "^4.1.1",
     "modbus-serial": "^8.0.23",
     "mqtt": "^5.14.1",

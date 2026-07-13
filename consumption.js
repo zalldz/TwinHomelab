@@ -1,34 +1,32 @@
 // Install packages jika belum: npm install pg mqtt js-yaml
 const { Client } = require('pg');
 const mqtt = require('mqtt');
-const fs = require("fs");
-const yaml = require("js-yaml");
 
 // --- KONFIGURASI ---
-const config = yaml.load(fs.readFileSync("./config.yaml", "utf8"));
+require("dotenv").config();
 
 // Konfigurasi Database
 const DB_CONFIG = {
-    user: config.postgres.user,
-    host: config.postgres.host,
-    database: config.postgres.database,
-    password: config.postgres.password,
-    port: config.postgres.port,
+    user: process.env.POSTGRES_USER || "postgres",
+    host: process.env.POSTGRES_HOST || "127.0.0.1",
+    database: process.env.POSTGRES_DATABASE || "sensors",
+    password: process.env.POSTGRES_PASSWORD || "pass",
+    port: parseInt(process.env.POSTGRES_PORT || 5432, 10),
 };
 
 // Konfigurasi MQTT
-const MQTT_BROKER = config.mqtt.host;
-const MQTT_BASE_TOPIC = config.mqtt.base_topic + '/consumption';
+const MQTT_BROKER = process.env.MQTT_HOST || "mqtt://127.0.0.1";
+const MQTT_BASE_TOPIC = (process.env.MQTT_BASE_TOPIC || "pm") + '/consumption';
 
 // Pengaturan
-const DEVICE_ID = config.device_id;
-const CONSUMPTION_INTERVAL = 60 * 60 * 1000; // 1 jam
+const DEVICE_ID = parseInt(process.env.DEVICE_ID || 1, 10);
+const CONSUMPTION_INTERVAL = parseInt(process.env.CONSUMPTION_INTERVAL || (60 * 60 * 1000).toString(), 10);
 const CAGG_HOURLY = 'hourly_consumption_kwh'; 
 
 // Klien MQTT
 const mqttClient = mqtt.connect(MQTT_BROKER, {
-    username: config.mqtt.username,
-    password: config.mqtt.password
+    username: process.env.MQTT_USERNAME || "user",
+    password: process.env.MQTT_PASSWORD || "pass"
 });
 
 // --- FUNGSI PENGAMBILAN & PUBLIKASI DATA ---

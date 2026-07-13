@@ -1,6 +1,5 @@
 // ==================== IMPORT LIBRARIES ====================
-const fs = require("fs");
-const yaml = require("js-yaml");
+require("dotenv").config();
 const ModbusRTU = require("modbus-serial");
 const mqtt = require("mqtt");
 
@@ -8,10 +7,25 @@ const winston = require("winston");
 require("winston-daily-rotate-file");
 
 // ==================== LOAD CONFIG ====================
-const config = yaml.load(fs.readFileSync("./config.yaml", "utf8"));
-const MOD = config.modbus;
-const MQTT_CFG = config.mqtt;
-const INTERVAL = config.interval_ms || 1000;
+// Konfigurasi Modbus
+const MOD = {
+    port: process.env.MODBUS_PORT || "/dev/ttyUSB0",
+    baudRate: parseInt(process.env.MODBUS_BAUDRATE || 9600, 10),
+    parity: process.env.MODBUS_PARITY || "none",
+    dataBits: parseInt(process.env.MODBUS_DATABITS || 8, 10),
+    stopBits: parseInt(process.env.MODBUS_STOPBITS || 1, 10),
+    slaveId: parseInt(process.env.MODBUS_SLAVE_ID || 1, 10)
+};
+
+// Konfigurasi MQTT
+const MQTT_CFG = {
+    host: process.env.MQTT_HOST || "mqtt://127.0.0.1",
+    username: process.env.MQTT_USERNAME || "user",
+    password: process.env.MQTT_PASSWORD || "pass",
+    base_topic: process.env.MQTT_BASE_TOPIC || "pm"
+};
+
+const INTERVAL = parseInt(process.env.INTERVAL_MS || 10000, 10);
 const BASE = MQTT_CFG.base_topic;
 
 // ==================== LOGGER ====================
@@ -92,13 +106,38 @@ function toFloatBE(regs) {
         buf.writeUInt16BE(regs[0], 0);
         buf.writeUInt16BE(regs[1], 2);
         return buf.readFloatBE(0);
-    } catch {
+    } catch (err) {
+        logger.error("Failed to decode float: " + err.message);
         return 0;
     }
 }
 
 function toUInt32BE(regs) {
     return ((regs[0] << 16) | regs[1]) >>> 0;
+}
+
+// ==================== VALIDATION ====================
+function validateModbusValue(value, name, min, max, precision = 0) {
+    // Handle NaN
+    if (isNaN(value)) {
+        logger.warn(`Invalid ${name} detected (NaN). Defaulting to 0.`);
+        return 0;
+    }
+
+    // Handle negative values (unless expected like power factor which can be positive only, but min > 0)
+    if (value < min) {
+        logger.warn(`Invalid ${name} detected: ${value} < ${min}. Defaulting to ${min}.`);
+        return min;
+    }
+
+    // Handle too large values
+    if (value > max) {
+        logger.warn(`Invalid ${name} detected: ${value} > ${max}. Defaulting to ${max}.`);
+        return max;
+    }
+
+    // Round to precision decimal places
+    return Number(value.toFixed(precision));
 }
 
 // ==================== MAIN READ LOOP ====================
@@ -117,14 +156,24 @@ async function readData() {
         let current = toFloatBE(c.data);
         let power = toFloatBE(p.data);
         let freq = toFloatBE(f.data);
-        let energy = toUInt32BE(e.data) / 1000;
+        let energy = toUInt32BE(e.data);
+
+        // VALIDASI DATA MODBUS
+        voltage = validateModbusValue(voltage, "voltage", 0, 300);
+        current = validateModbusValue(current, "current", 0, 150, 3);
+        power   = validateModbusValue(power,  "power",  0, 10000, 3);
+        freq    = validateModbusValue(freq,   "frequency", 40, 70, 2);
+        energy  = validateModbusValue(energy, "energy", 0, 99999999);
+
+        // KONVERSI ENERGI
+        energy = energy / 1000;
 
         // ==================== FORMATTING ====================
         voltage = Math.round(voltage);                   // tanpa desimal
-        current = Number(current.toFixed(2));            // 2 desimal
-        power   = Number(power.toFixed(2));              // 2 desimal
+        current = Number(current.toFixed(3));            // 3 desimal
+        power   = Number(power.toFixed(3));              // 3 desimal
         freq    = Number(freq.toFixed(2));               // 2 desimal
-        energy  = Number(energy.toFixed(2));             // 2 desimal
+        energy  = Number(energy.toFixed(3));             // 3 desimal
 
         const jsonData = {
             timestamp: Date.now(),

@@ -8,16 +8,16 @@ modbus:
 
 mqtt:
   host: "mqtt://127.0.0.1"
-  username: "zalld"
-  password: "p3l4cUrZ"
+  username: "mqtt_user"
+  password: "mqtt_password_secure"
   base_topic: "pm"
 
 postgres:
   host: "127.0.0.1"
   port: 5432
   database: "sensors"
-  user: "admin"
-  password: "p3l4cUrZ"
+  user: "postgres_user"
+  password: "postgres_password_secure"
   maxPool: 5
 
 interval_ms: 10000

@@ -5,14 +5,17 @@ const readline = require("readline");
 const client = new Modbus();
 const rl = readline.createInterface(process.stdin, process.stdout);
 
+// ==================== IMPORT ====================
+require("dotenv").config();
+
 // ==================== KONFIGURASI KONEKSI PM5350 ====================
 // GANTI SESUAI INSTALASI KAMU
-const PORT = "/dev/ttyUSB0"; // Windows: "COM3"
-const SLAVE_ID = 1;
+const PORT = process.env.MODBUS_PORT || "/dev/ttyUSB0"; // Windows: "COM3"
+const SLAVE_ID = parseInt(process.env.MODBUS_SLAVE_ID || 1, 10);
 
 // *PENTING: PM5350 default-nya sering menggunakan 19200 dan Even Parity*
-const BAUDRATE = 9600; 
-const PARITY = "none";
+const BAUDRATE = parseInt(process.env.MODBUS_BAUDRATE || 9600, 10);
+const PARITY = process.env.MODBUS_PARITY || "none";
 const READ_COUNT = 2; // Membaca 2 register (4 byte) untuk 32-bit data
 
 // ==================== FUNGSI DECODING (Helpers) ====================

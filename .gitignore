@@ -1,4 +1,23 @@
-node_modules/
-logs/
-config.yaml
+# Environment files
 .env
+.env.local
+.env.development
+.env.test
+.env.production
+
+# Logs
+logs
+*.log
+
+# Dependency directories
+node_modules/
+
+# OS generated files
+.DS_Store
+.idea
+.vscode
+*.swp
+*.swo
+
+# Secrets
+config.secret.yaml

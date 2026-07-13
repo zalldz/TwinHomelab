@@ -5,9 +5,12 @@ const readline = require("readline");
 const client = new Modbus();
 const rl = readline.createInterface(process.stdin, process.stdout);
 
+// IMPORTS
+require("dotenv").config();
+
 // GANTI SESUAI INSTALASI KAMU
-const PORT     = "/dev/ttyUSB0";   // Windows: "COM3"
-const SLAVE_ID = 1;
+const PORT     = process.env.MODBUS_PORT || "/dev/ttyUSB0";   // Windows: "COM3"
+const SLAVE_ID = parseInt(process.env.MODBUS_SLAVE_ID || 1, 10);
 
 async function connect() {
     console.log("Menghubungkan ke PM5350...");
