@@ -1,2 +1,142 @@
-# powermeter
-Ambil data dari modbus RTU powermeter PM5350 kemudian di lempar ke mqtt
+# PM53530 — Powermeter PM5350 → MQTT → PostgreSQL
+
+Pipeline monitoring daya real-time untuk power meter **Schneider PM5350** (Modbus RTU).
+Membaca register meter via serial/RTU, menerbitkan ke MQTT, lalu menyerap ke
+PostgreSQL (TimescaleDB-friendly) untuk penyimpanan & agregasi konsumsi energi.
+
+Bagian dari stack IoT monitoring yang dikerjakan untuk klien BUMN — sama persis
+dengan pola yang dipakai di proyek ONLIMO / WQMS (Modbus RTU/TCP, MQTT, PostgreSQL).
+
+---
+
+## Arsitektur
+
+```
+PM5350 (Modbus RTU)
+      │  /dev/ttyUSB0 @9600 8N1
+      ▼
+modbus2mqtt.js   ── baca register, validasi, publish ke MQTT
+      │
+      ▼
+MQTT broker (Mosquitto)
+      │
+      ├─► pm/json          (payload utama, semua metrik)
+      ├─► pm/voltage ...   (topik per-metrik, optional)
+      │
+      ▼
+mqtt2db.js       ── subscribe pm/json, INSERT ke meter_readings
+      │
+      ▼
+PostgreSQL / TimescaleDB  (tabel meter_readings + continuous aggregate)
+      │
+      ▼
+consumption.js   ── hitung konsumsi harian/jam, publish ke pm/consumption
+```
+
+---
+
+## Metrik yang dibaca
+
+| Metrik     | Register | Satuan |
+|------------|----------|--------|
+| Voltage    | 3035     | V      |
+| Current    | 3009     | A      |
+| Power      | 3053     | W      |
+| Frequency  | 3109     | Hz     |
+| Energy     | 3214     | Wh/kWh |
+| Power Factor | 3191   | –      |
+
+Dekoding menangani float big-endian (`toFloatBE`) dan uint32 word-swapped
+(`toUInt32LE_Swapped`) — format umum PM5350.
+
+---
+
+## Komponen
+
+| File               | Fungsi |
+|--------------------|--------|
+| `modbus2mqtt.js`   | **Entry point** (`npm start`). Poll Modbus, validasi, publish MQTT. Auto-reconnect Modbus & MQTT. |
+| `mqtt2db.js`       | `npm run db`. Subscribe `pm/json`, tulis ke PostgreSQL (`meter_readings`). |
+| `consumption.js`   | Hitung konsumsi harian & per-jam dari continuous aggregate, publish ke `pm/consumption`. |
+| `token_manager.js` | Manajemen token/akses (HTTP, port 12345 di PM2). |
+| `PM5350.js`        | Versi awal (legacy) — digantikan `modbus2mqtt.js`. |
+| `debug_modbus.js` / `debug_raw.js` | Helper diagnostik register. |
+| `simpel_energy.js` | REPL baca register interaktif (cari mapping register baru). |
+| `check_db.js` / `check_schema.js` | Util cek tabel/schema PostgreSQL. |
+
+---
+
+## Setup
+
+### 1. Dependencies
+```bash
+npm install
+```
+
+### 2. Environment
+Salin & isi `.env` dari contoh:
+```bash
+cp .env.example .env
+```
+Semua konfigurasi (Modbus, MQTT, PostgreSQL, mapping sensor, interval) lewat env —
+lihat `.env.example`. Tidak ada hardcode kredensial di source.
+
+### 3. Jalankan
+Dengan PM2 (production, semua proses sekaligus):
+```bash
+pm2 start ecosystem.config.js
+```
+Atau manual:
+```bash
+npm start              # modbus2mqtt.js
+npm run db             # mqtt2db.js (di terminal lain)
+```
+
+### 4. Database
+Tabel tujuan: `meter_readings(time, device_id, sensor_id, value)`.
+Skema lengkap & continuous aggregate (`hourly_consumption_kwh`, view
+`v_meter_15m`, `v_meter_daily`, `v_daily_energy_total`) ada di instance PostgreSQL
+lo — cek dengan `node check_schema.js`.
+
+---
+
+## Endpoint / Topik MQTT
+
+- `pm/json` — payload utama:
+  ```json
+  {
+    "timestamp": 1753699200000,
+    "voltage": 220,
+    "current": 1.234,
+    "power": 270.5,
+    "frequency": 50.0,
+    "energy_wh": 12345,
+    "energy_kwh": 12.345,
+    "pF": 0.95
+  }
+  ```
+- `pm/voltage`, `pm/current`, `pm/power`, `pm/frequency`, `pm/energy_wh`,
+  `pm/energy_kwh`, `pm/pF` — topik per-metrik (retained-friendly).
+- `pm/consumption/daily`, `pm/consumption/hourly` — hasil agregasi.
+
+---
+
+## Fitur reliability
+
+- **Auto-reconnect** Modbus & MQTT dengan backoff bertahap (2s → 30s).
+- **Validasi range** tiap nilai (`validateModbusValue`) — NaN / di luar batas
+  di-clamp, log warning, hindari data sampah masuk DB.
+- **Rotasi log** harian (winston-daily-rotate-file, 14 hari).
+- **PM2** `autorestart` + `max_memory_restart: 200M` per proses.
+
+---
+
+## Stack
+
+Node.js · modbus-serial · mqtt · pg (PostgreSQL) · winston · PM2
+
+---
+
+## Lisensi
+
+ISC
