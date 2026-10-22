@@ -121,6 +121,33 @@ lo — cek dengan `node check_schema.js`.
 
 ---
 
+## Digital Twin (game-like dashboard)
+
+`twin/` berisi dashboard interaktif bergaya game — "POWER QUEST" — yang
+mereplikasi jaringan listrik rumah secara visual dari data nyata:
+
+```bash
+npm run twin          # http://localhost:4300
+# atau via PM2:
+pm2 start ecosystem.config.js --only digital-twin
+```
+
+- **Live**: SSE dari MQTT `pm/json` — partikel energi di kabel, jendela rumah
+  menyala bertingkat sesuai beban (25/120/300/600/1000 W), LED meter berkedip,
+  langit mengikuti jam WIB.
+- **Interaktif**: klik tiang/trafo/meter/rumah/orb-token untuk kartu metrik +
+  sparkline; gauge vital dengan zona aman; Mission Log untuk kejadian
+  (sag/swell tegangan, lonjakan beban, meter reset).
+- **Berguna**: estimasi biaya (tarif dapat diubah), kWh harian/mingguan +
+  chart 24 jam/30 hari/heatmap 7×24 jam, sisa token prabayar + perkiraan hari
+  habis, lencana (achievement) dari data historis, dan **Time Travel** untuk
+  menelusuri 24 jam terakhir (replay per 15 menit).
+
+Endpoint `twin/server.js`: `/api/live` (SSE), `/api/summary`, `/api/history`,
+`/api/hourly`, `/api/health`. Tanpa dependensi baru.
+
+---
+
 ## Fitur reliability
 
 - **Auto-reconnect** Modbus & MQTT dengan backoff bertahap (2s → 30s).

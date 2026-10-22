@@ -1,0 +1,1409 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>POWER QUEST — Digital Twin PM5350</title>
+<style>
+:root{
+  --bg:#0b1020; --panel:rgba(10,16,32,.92); --panel2:rgba(16,24,46,.94);
+  --cy:#2de2e6; --am:#ffb703; --ok:#3ddc84; --wn:#ffb703; --cr:#ff5d73;
+  --tx:#e8f1ff; --mut:#8fa3c8; --bord:#27406b;
+  --mono:"Consolas","Menlo","DejaVu Sans Mono","Courier New",monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden}
+body{background:var(--bg);color:var(--tx);font-family:var(--mono);font-size:13px}
+canvas{display:block}
+#scene{position:fixed;inset:0;z-index:0}
+
+/* ====== HUD ====== */
+#hud{position:fixed;inset:0;z-index:5;pointer-events:none;display:flex;flex-direction:column}
+#hud > *{pointer-events:auto}
+
+#topbar{display:flex;align-items:center;gap:14px;padding:8px 14px;
+  background:linear-gradient(180deg,rgba(8,12,26,.96),rgba(8,12,26,.82));
+  border-bottom:2px solid var(--bord)}
+#topbar .logo{font-weight:bold;letter-spacing:2px;color:var(--am);text-shadow:0 0 12px rgba(255,183,3,.6);white-space:nowrap}
+#topbar .logo small{color:var(--mut);letter-spacing:1px;font-weight:normal}
+.lvlbox{display:flex;align-items:center;gap:8px;min-width:220px}
+.lvlbadge{background:linear-gradient(180deg,#2b3f6e,#1a2748);border:2px solid var(--cy);
+  padding:2px 8px;font-weight:bold;color:var(--cy);box-shadow:0 0 10px rgba(45,226,230,.35)}
+.lvtitle{color:var(--am);font-size:11px;letter-spacing:1px;white-space:nowrap}
+.xpwrap{flex:1;min-width:90px;max-width:180px;height:10px;border:1px solid var(--bord);background:#0a1122;position:relative}
+.xpfill{height:100%;background:linear-gradient(90deg,#ff8c42,var(--am));box-shadow:0 0 8px rgba(255,183,3,.7);width:0%;transition:width .6s}
+.chip{border:1px solid var(--bord);padding:2px 9px;color:var(--mut);background:rgba(10,16,32,.7);white-space:nowrap}
+.chip b{color:var(--tx)}
+.chip.live{border-color:var(--ok);color:var(--ok)}
+.chip.live .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--ok);margin-right:5px;animation:pulse 1.4s infinite}
+.chip.replay{border-color:var(--am);color:var(--am)}
+.chip.err{border-color:var(--cr);color:var(--cr)}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.25}}
+#clock{color:var(--cy);font-weight:bold}
+#btnSound{cursor:pointer;user-select:none}
+#btnSound:hover{border-color:var(--cy)}
+
+#mid{flex:1;display:flex;justify-content:space-between;align-items:stretch;gap:10px;padding:10px;min-height:0}
+
+.panel{background:var(--panel);border:2px solid var(--bord);
+  clip-path:polygon(0 8px,8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%);
+  box-shadow:0 4px 24px rgba(0,0,0,.5)}
+.ptitle{font-size:11px;letter-spacing:2px;color:var(--cy);padding:8px 10px 4px;border-bottom:1px solid var(--bord)}
+.ptitle .sub{color:var(--mut);letter-spacing:0}
+
+#vitals{width:208px;display:flex;flex-direction:column;gap:8px;overflow-y:auto;scrollbar-width:thin}
+.gauge{background:var(--panel2);border:1px solid var(--bord);padding:6px 8px 7px;position:relative}
+.gauge .glabel{font-size:10px;letter-spacing:1px;color:var(--mut)}
+.gauge canvas{width:100%}
+.gauge .gval{position:absolute;top:34px;left:0;right:0;text-align:center;font-size:19px;font-weight:bold;color:var(--tx);text-shadow:0 0 10px rgba(45,226,230,.35)}
+.gauge .gunit{font-size:10px;color:var(--mut);font-weight:normal}
+#minibrief{padding:7px 10px;font-size:11px;line-height:1.7;color:var(--mut)}
+#minibrief b{color:var(--am)}
+
+#logwrap{width:296px;display:flex;flex-direction:column}
+#log{flex:1;overflow-y:auto;padding:6px 8px;display:flex;flex-direction:column;gap:4px;scrollbar-width:thin}
+.logline{display:flex;gap:7px;font-size:11px;line-height:1.45;border-left:3px solid var(--bord);padding:3px 6px;background:rgba(255,255,255,.02);animation:slidein .25s}
+.logline .lt{color:var(--mut);flex-shrink:0}
+.logline.ok{border-left-color:var(--ok)} .logline.ok .ic{color:var(--ok)}
+.logline.warn{border-left-color:var(--wn)} .logline.warn .ic{color:var(--wn)}
+.logline.crit{border-left-color:var(--cr);background:rgba(255,93,115,.08)} .logline.crit .ic{color:var(--cr)}
+.logline.info{border-left-color:var(--cy)} .logline.info .ic{color:var(--cy)}
+@keyframes slidein{from{transform:translateX(12px);opacity:0}to{transform:none;opacity:1}}
+
+#dock{display:flex;justify-content:center;gap:10px;padding:10px;
+  background:linear-gradient(0deg,rgba(8,12,26,.96),rgba(8,12,26,.7));border-top:2px solid var(--bord)}
+.dbtn{font-family:var(--mono);font-size:12px;letter-spacing:1px;color:var(--tx);cursor:pointer;
+  background:linear-gradient(180deg,#22335c,#16223f);border:2px solid var(--bord);padding:8px 16px;
+  clip-path:polygon(0 6px,6px 0,100% 0,100% calc(100% - 6px),calc(100% - 6px) 100%,0 100%);
+  transition:all .15s}
+.dbtn:hover{border-color:var(--cy);color:var(--cy);box-shadow:0 0 14px rgba(45,226,230,.35);transform:translateY(-2px)}
+.dbtn.active{border-color:var(--am);color:var(--am)}
+#hint{position:absolute;right:14px;bottom:64px;color:var(--mut);font-size:10px;letter-spacing:1px;pointer-events:none}
+
+/* ====== MODAL PANELS ====== */
+#modal{position:fixed;inset:0;z-index:20;display:none;align-items:center;justify-content:center;background:rgba(4,7,16,.72);backdrop-filter:blur(3px)}
+#modal.open{display:flex}
+#mbox{width:min(960px,94vw);max-height:88vh;overflow-y:auto;scrollbar-width:thick;background:var(--panel2);border:2px solid var(--cy);
+  clip-path:polygon(0 14px,14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%);
+  box-shadow:0 0 40px rgba(45,226,230,.25);padding-bottom:14px}
+#mhead{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:2px solid var(--bord);
+  position:sticky;top:0;background:var(--panel2);z-index:2}
+#mtitle{letter-spacing:2px;color:var(--am);font-weight:bold}
+#mclose{cursor:pointer;border:1px solid var(--bord);background:none;color:var(--mut);font-family:var(--mono);padding:3px 10px}
+#mclose:hover{border-color:var(--cr);color:var(--cr)}
+#mbody{padding:14px 16px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(138px,1fr));gap:8px;margin-bottom:14px}
+.tile{border:1px solid var(--bord);background:rgba(255,255,255,.02);padding:9px 10px}
+.tile .tl{font-size:10px;letter-spacing:1px;color:var(--mut)}
+.tile .tv{font-size:19px;font-weight:bold;color:var(--cy);margin-top:3px}
+.tile .tv small{font-size:10px;color:var(--mut);font-weight:normal}
+.tile .ts{font-size:10px;margin-top:2px}
+.tile .ts.up{color:var(--cr)} .tile .ts.dn{color:var(--ok)}
+.chartbox{border:1px solid var(--bord);background:rgba(0,0,0,.25);padding:10px;margin-bottom:12px}
+.chartbox h4{font-size:11px;letter-spacing:1px;color:var(--mut);font-weight:normal;margin-bottom:6px}
+.chartbox canvas{width:100%}
+.tarifrow{display:flex;gap:8px;align-items:center;margin-bottom:14px;flex-wrap:wrap}
+.tarifrow input{font-family:var(--mono);background:#0a1122;color:var(--tx);border:1px solid var(--bord);padding:5px 8px;width:110px}
+.mini{font-family:var(--mono);font-size:11px;cursor:pointer;background:#22335c;border:1px solid var(--bord);color:var(--tx);padding:5px 12px}
+.mini:hover{border-color:var(--cy);color:var(--cy)}
+.badges{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.badge{border:1px solid var(--bord);padding:10px;display:flex;gap:10px;align-items:flex-start;background:rgba(255,255,255,.02)}
+.badge .bic{font-size:26px;filter:grayscale(1) brightness(.6)}
+.badge.unlocked{border-color:var(--am);box-shadow:0 0 12px rgba(255,183,3,.25);background:rgba(255,183,3,.05)}
+.badge.unlocked .bic{filter:none}
+.badge .bn{font-weight:bold;color:var(--tx);font-size:12px}
+.badge.unlocked .bn{color:var(--am)}
+.badge .bd{font-size:10px;color:var(--mut);margin-top:2px;line-height:1.4}
+.tokbar{height:26px;border:1px solid var(--bord);background:#0a1122;position:relative;margin:8px 0 4px}
+.tokfill{height:100%;background:linear-gradient(90deg,#ff8c42,var(--am));box-shadow:0 0 10px rgba(255,183,3,.5);transition:width .8s}
+.tokbar .toktxt{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:bold;color:#fff;text-shadow:0 1px 2px #000}
+.tokmeta{display:flex;justify-content:space-between;color:var(--mut);font-size:11px;flex-wrap:wrap;gap:6px}
+.ttrow{display:flex;gap:8px;align-items:center;margin-top:12px;flex-wrap:wrap}
+.ttrow input{font-family:var(--mono);background:#0a1122;color:var(--tx);border:1px solid var(--bord);padding:5px 8px;width:90px}
+.warnnote{border:1px dashed var(--wn);color:var(--wn);padding:8px 10px;font-size:11px;margin-top:10px}
+.oknote{border:1px dashed var(--ok);color:var(--ok);padding:8px 10px;font-size:11px;margin-top:10px}
+.slrow{display:flex;gap:10px;align-items:center;margin:10px 0}
+.slrow input[type=range]{flex:1;accent-color:var(--am)}
+.sltime{color:var(--am);font-weight:bold;min-width:120px;text-align:center}
+.helpsec{margin-bottom:12px}
+.helpsec h4{color:var(--cy);letter-spacing:1px;font-size:12px;margin-bottom:4px}
+.helpsec p,.helpsec li{color:var(--mut);font-size:11px;line-height:1.6}
+kbd{border:1px solid var(--bord);background:#0a1122;padding:1px 6px;color:var(--cy);font-family:var(--mono)}
+
+/* ====== TOOLTIP / CARD / TOAST ====== */
+#tip{position:fixed;z-index:30;pointer-events:none;background:rgba(8,12,26,.96);border:1px solid var(--cy);
+  padding:5px 9px;font-size:11px;color:var(--tx);display:none;box-shadow:0 0 12px rgba(45,226,230,.3);white-space:nowrap}
+#card{position:fixed;z-index:25;width:238px;background:var(--panel2);border:2px solid var(--cy);display:none;
+  box-shadow:0 0 24px rgba(45,226,230,.3);padding:10px}
+#card h5{color:var(--am);font-size:12px;letter-spacing:1px;margin-bottom:2px}
+#card .cv{font-size:22px;font-weight:bold;color:var(--cy)}
+#card .cv small{font-size:11px;color:var(--mut)}
+#card canvas{width:100%;margin-top:6px}
+#card .cx{position:absolute;top:4px;right:7px;cursor:pointer;color:var(--mut)}
+#card .cx:hover{color:var(--cr)}
+#card .cd{font-size:10px;color:var(--mut);margin-top:5px;line-height:1.5}
+#toasts{position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:40;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+.toast{background:var(--panel2);border:2px solid var(--am);color:var(--tx);padding:10px 20px;text-align:center;
+  box-shadow:0 0 24px rgba(255,183,3,.4);animation:slidein .3s;font-size:13px}
+.toast .big{font-size:17px;font-weight:bold;color:var(--am)}
+
+#loading{position:fixed;inset:0;z-index:50;background:var(--bg);display:flex;flex-direction:column;gap:14px;
+  align-items:center;justify-content:center}
+#loading .lz{font-size:22px;letter-spacing:4px;color:var(--am);text-shadow:0 0 18px rgba(255,183,3,.7);animation:pulse 1.2s infinite}
+#loading .ls{color:var(--mut);font-size:12px}
+#replaybanner{position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:15;display:none;
+  background:rgba(20,14,4,.92);border:2px solid var(--am);color:var(--am);padding:6px 18px;font-weight:bold;letter-spacing:2px;box-shadow:0 0 20px rgba(255,183,3,.4)}
+
+@media (max-width:900px){
+  #vitals{width:150px} #logwrap{width:200px} .lvtitle{display:none} .dbtn{padding:7px 10px;font-size:11px}
+}
+@media (max-width:640px){
+  #logwrap{display:none} #vitals{width:130px}
+}
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+
+<div id="hud">
+  <header id="topbar">
+    <div class="logo">⚡ POWER QUEST <small>DIGITAL TWIN PM5350</small></div>
+    <div class="lvlbox">
+      <span class="lvlbadge" id="lvlBadge">LV 1</span>
+      <div style="flex:1">
+        <div class="xpwrap"><div class="xpfill" id="xpFill"></div></div>
+        <div class="lvtitle" id="lvTitle">Pemula Watt</div>
+      </div>
+    </div>
+    <span class="chip live" id="liveChip"><span class="dot"></span>LIVE</span>
+    <span class="chip" id="clock">--:--:--</span>
+    <span style="flex:1"></span>
+    <span class="chip" id="mqttChip">MQTT …</span>
+    <span class="chip" id="btnSound" title="Suara (M)">🔇</span>
+  </header>
+
+  <div id="mid">
+    <aside id="vitals">
+      <div class="panel">
+        <div class="ptitle">VITALS <span class="sub">/ real-time</span></div>
+        <div id="gaugeList" style="padding:8px 6px;display:flex;flex-direction:column;gap:7px"></div>
+      </div>
+      <div class="panel" id="minibrief">Memuat ringkasan…</div>
+    </aside>
+
+    <aside id="logwrap" class="panel">
+      <div class="ptitle">MISSION LOG <span class="sub">/ kejadian sistem</span></div>
+      <div id="log"></div>
+    </aside>
+  </div>
+
+  <footer id="dock">
+    <button class="dbtn" data-panel="stats" id="btnStats">📊 STATISTIK</button>
+    <button class="dbtn" data-panel="token" id="btnToken">🔋 TOKEN</button>
+    <button class="dbtn" data-panel="badges" id="btnBadges">🏆 LENCANA</button>
+    <button class="dbtn" data-panel="tt" id="btnTT">⏱ PERJALANAN WAKTU</button>
+    <button class="dbtn" data-panel="help" id="btnHelp">❓ BANTUAN</button>
+  </footer>
+  <div id="hint">💡 klik tiang, trafo, meter, rumah, atau orb token</div>
+</div>
+
+<div id="modal"><div id="mbox">
+  <div id="mhead"><span id="mtitle"></span><button id="mclose">TUTUP ✕</button></div>
+  <div id="mbody"></div>
+</div></div>
+
+<div id="tip"></div>
+<div id="card"><span class="cx" id="cardX">✕</span><h5 id="cardT"></h5><div class="cv" id="cardV"></div><canvas id="cardS" width="216" height="54"></canvas><div class="cd" id="cardD"></div></div>
+<div id="toasts"></div>
+<div id="replaybanner">⏱ REPLAY — <span id="rbTime"></span></div>
+<div id="loading"><div class="lz">⚡ POWER QUEST</div><div class="ls" id="loadMsg">Menyambung ke jaringan listrik…</div></div>
+
+<script>
+"use strict";
+/* ============================================================
+   POWER QUEST — Digital Twin PM5350
+   Live: MQTT pm/json via SSE  ·  Riwayat: PostgreSQL via REST
+   ============================================================ */
+// penampung error utk diagnostik (dibaca via console/WebDriver)
+window.__errs=[];
+addEventListener("error",e=>window.__errs.push(e.message+" @line"+e.lineno));
+addEventListener("unhandledrejection",e=>window.__errs.push("rejection: "+e.reason));
+
+// ---------- util ----------
+const $=s=>document.querySelector(s);
+const $$=s=>[...document.querySelectorAll(s)];
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+const lerp=(a,b,t)=>a+(b-a)*t;
+if(!CanvasRenderingContext2D.prototype.roundRect){ // fallback browser lama
+  CanvasRenderingContext2D.prototype.roundRect=function(x,y,w,h,r){
+    this.moveTo(x+r,y);this.arcTo(x+w,y,x+w,y+h,r);this.arcTo(x+w,y+h,x,y+h,r);
+    this.arcTo(x,y+h,x,y,r);this.arcTo(x,y,x+w,y,r);this.closePath();return this;};
+}
+const TZ=7*3600e3; // WIB
+const pad2=n=>String(n).padStart(2,"0");
+const fmtWIB=(t,withDate)=>{const d=new Date(t+TZ);return withDate?pad2(d.getUTCDate())+"/"+pad2(d.getUTCMonth()+1)+" "+pad2(d.getUTCHours())+":"+pad2(d.getUTCMinutes()):pad2(d.getUTCHours())+":"+pad2(d.getUTCMinutes());};
+const dayKey=t=>{const d=new Date(t+TZ);return d.getUTCFullYear()*10000+(d.getUTCMonth()+1)*100+d.getUTCDate();};
+const dayLabel=t=>{const d=new Date(t+TZ);const days=["Min","Sen","Sel","Rab","Kam","Jum","Sab"];return days[d.getUTCDay()]+" "+pad2(d.getUTCDate())+"/"+pad2(d.getUTCMonth()+1);};
+const fmtId=(v,dec=0)=>v==null||isNaN(v)?"—":Number(v).toLocaleString("id-ID",{maximumFractionDigits:dec,minimumFractionDigits:dec});
+const fmtRp=v=>v==null||isNaN(v)?"—":"Rp "+fmtId(v);
+const HOUR=3600e3;
+
+// ---------- state ----------
+const state={
+  live:null, ring:[],              // ring = buffer sparkline (maks 360 = ±1 jam)
+  display:{voltage:0,current:0,powerW:0,frequency:50,pF:0,energy_kwh:0},
+  mqtt:"connecting",
+  summary:null, summaryAt:0,
+  history:null, historyAt:0,
+  hourly:null, hourlyAt:0,
+  replay:null,                     // {idx, playing, speed}
+  sound:localStorage.getItem("twin.sound")==="1",
+  tariff:parseFloat(localStorage.getItem("twin.tariff")||"1444.7")||1444.7,
+  topupKwh:parseFloat(localStorage.getItem("twin.topup")||"0")||0,
+  xpBest:parseFloat(localStorage.getItem("twin.xpBest")||"0")||0,
+  prev:null, lastSpikeLog:0,
+  dataAge:null, dbOk:null,
+};
+
+// ---------- suara ----------
+let actx=null;
+function beep(freq,dur=0.08,type="square",gain=0.04,delay=0){
+  if(!state.sound)return;
+  try{
+    actx=actx||new (window.AudioContext||window.webkitAudioContext)();
+    const o=actx.createOscillator(),g=actx.createGain();
+    o.type=type;o.frequency.value=freq;o.connect(g);g.connect(actx.destination);
+    const t=actx.currentTime+delay;
+    g.gain.setValueAtTime(gain,t);g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+    o.start(t);o.stop(t+dur+0.02);
+  }catch(e){}
+}
+const sfx={
+  click:()=>beep(880,0.05,"square",0.03),
+  alert:()=>{beep(660,0.09,"square",0.05);beep(520,0.12,"square",0.05,0.1);},
+  ok:()=>beep(720,0.07,"sine",0.04),
+  levelup:()=>[523,659,784,1047].forEach((f,i)=>beep(f,0.11,"square",0.045,i*0.09)),
+};
+
+// ---------- toast ----------
+function showToast(html,ms=3800){
+  const d=document.createElement("div");d.className="toast";d.innerHTML=html;
+  $("#toasts").appendChild(d);
+  setTimeout(()=>{d.style.transition="opacity .5s";d.style.opacity="0";setTimeout(()=>d.remove(),500);},ms);
+}
+
+// ---------- mission log ----------
+function logMsg(sev,icon,text){
+  const box=$("#log");
+  const d=document.createElement("div");
+  d.className="logline "+sev;
+  d.innerHTML=`<span class="lt">${fmtWIB(Date.now())}</span><span class="ic">${icon}</span><span>${text}</span>`;
+  box.prepend(d);
+  while(box.children.length>60)box.lastChild.remove();
+}
+
+// ---------- XP / level ----------
+const TITLES=["Pemula Watt","Pelatih Hemat","Penjelajah Ampere","Satria Tegangan","Ahli Frekuensi","Master Kilowatt","Legenda Listrik","Mitos Megawatt","Dewa Dinamo","Sang Pembangkit"];
+const levelOf=kwh=>Math.floor(kwh/10)+1;
+let lastLevel=null;
+function updateXP(kwh){
+  const k=Math.max(kwh||0,state.xpBest);
+  if(k>state.xpBest){state.xpBest=k;localStorage.setItem("twin.xpBest",String(k));}
+  const lvl=levelOf(k);
+  $("#lvlBadge").textContent="LV "+lvl;
+  $("#lvTitle").textContent=TITLES[clamp(lvl-1,0,TITLES.length-1)]+(lvl>TITLES.length?" ✦":"");
+  $("#xpFill").style.width=((k%10)*10)+"%";
+  if(lastLevel!==null&&lvl>lastLevel){
+    showToast(`<div class="big">⬆ LEVEL UP! → LV ${lvl}</div>${TITLES[clamp(lvl-1,0,TITLES.length-1)]}`,5000);
+    sfx.levelup();
+    logMsg("ok","🎉",`Naik level! Sekarang <b>LV ${lvl}</b> — ${TITLES[clamp(lvl-1,0,TITLES.length-1)]}`);
+  }
+  lastLevel=lvl;
+}
+
+// ---------- alert engine ----------
+const RULES={
+  voltage:{min:198,max:235,label:"Tegangan",unit:"V",lo:"RENDAH (sag)",hi:"TINGGI (swell)"},
+  frequency:{min:49.7,max:50.2,label:"Frekuensi",unit:"Hz",lo:"RENDAH",hi:"TINGGI"},
+  pF:{min:0.8,max:1.01,label:"Faktor daya",unit:"",lo:"BURUK (beban reaktif)",hi:""},
+};
+const alertState={};
+function evalAlerts(d){
+  const W=d.power*1000;
+  for(const[k,r]of Object.entries(RULES)){
+    const v=d[k];
+    if(v==null||isNaN(v))continue;
+    let lvl="ok",txt="";
+    if(v<r.min){lvl=v<r.min*0.97?"crit":"warn";txt=`${r.label} ${r.lo}: <b>${fmtId(v,2)}${r.unit}</b> (batas ${r.min})`;}
+    else if(v>r.max){lvl="warn";txt=`${r.label} ${r.hi}: <b>${fmtId(v,2)}${r.unit}</b> (batas ${r.max})`;}
+    const prev=alertState[k]||"ok";
+    if(lvl!==prev){
+      if(lvl==="ok"){logMsg("ok","✅",`${r.label} kembali normal (${fmtId(v,2)}${r.unit})`);sfx.ok();}
+      else{logMsg(lvl,lvl==="crit"?"🛑":"⚠️",txt);sfx.alert();if(k==="voltage")unlockBadge("detect");}
+      alertState[k]=lvl;
+    }
+  }
+  // lonjakan beban
+  if(state.prev){
+    const dp=W-state.prev.pW;
+    if(Math.abs(dp)>=400&&Date.now()-state.lastSpikeLog>60e3){
+      state.lastSpikeLog=Date.now();
+      logMsg("info",dp>0?"📈":"📉",`Lonjakan beban ${dp>0?"+":""}${fmtId(dp)} W → ${fmtId(W)} W`);
+      if(dp>0){unlockBadge("spike");}
+    }
+    if(d.energy_kwh<state.prev.kwh-0.01){
+      logMsg("warn","🔄",`Meter di-reset (energi ${fmtId(state.prev.kwh,2)} → ${fmtId(d.energy_kwh,2)} kWh)`);
+    }
+  }
+  state.prev={pW:W,kwh:d.energy_kwh};
+}
+
+// ---------- badges ----------
+const BADGES=[
+  {id:"vstab",icon:"🛡️",name:"Penjaga Tegangan",desc:"24 jam terakhir tegangan selalu 207–233 V",
+    check:d=>{const a=d.history?.series?.voltage?.filter(v=>v!=null)||[];return a.length>8&&a.every(v=>v>=207&&v<=233);}},
+  {id:"pf",icon:"🎯",name:"Faktor Sempurna",desc:"≥80% waktu 24 jam terakhir pF ≥ 0,95",
+    check:d=>{const a=d.history?.series?.pF?.filter(v=>v!=null)||[];return a.length>8&&a.filter(v=>v>=0.95).length/a.length>=0.8;}},
+  {id:"freq",icon:"🌡️",name:"Penjaga Frekuensi",desc:"24 jam terakhir frekuensi 49,8–50,2 Hz",
+    check:d=>{const a=d.history?.series?.frequency?.filter(v=>v!=null)||[];return a.length>8&&a.every(v=>v>=49.8&&v<=50.2);}},
+  {id:"night",icon:"🌙",name:"Hantu Malam",desc:"≥3 hari: pemakaian 00–05 WIB di bawah 15% harian",
+    check:d=>{const days=dailyMap(d.hourly?.rows);let n=0;for(const day of days.values()){const tot=[...day.hours.values()].reduce((a,b)=>a+b,0);const night=[0,1,2,3,4,5].reduce((a,h)=>a+(day.hours.get(h)||0),0);if(tot>1&&night/tot<0.15)n++;}return n>=3;}},
+  {id:"peak",icon:"⚡",name:"Penghindar Puncak",desc:"Rerata jam 18–21 WIB di bawah rerata semua jam (7 hari)",
+    check:d=>{const days=dailyMap(d.hourly?.rows);let pk=0,pn=0,ak=0,an=0;for(const day of days.values()){for(const[h,k]of day.hours){if(h>=18&&h<22){pk+=k;pn++;}ak+=k;an++;}}return pn>10&&an>40&&pk/pn<ak/an;}},
+  {id:"dragon",icon:"🔥",name:"Naga Beban",desc:"Daya pernah melewati 1.200 W",
+    check:d=>{const a=d.history?.series?.power||[];return Math.max(...a.filter(v=>v!=null),...state.ring.map(r=>r.powerW),state.live?state.live.power*1000:0)>1200;}},
+  {id:"k10",icon:"💡",name:"Sepuluh Kilo",desc:"Total energi meter ≥ 10 kWh",check:()=>state.xpBest>=10},
+  {id:"k50",icon:"🏆",name:"Setengah Abad",desc:"Total energi meter ≥ 50 kWh",check:()=>state.xpBest>=50},
+  {id:"frugal",icon:"💸",name:"Hemat Juara",desc:"Satu hari penuh di bawah 5 kWh",
+    check:d=>{const days=dailyMap(d.hourly?.rows);for(const day of days.values()){const tot=[...day.hours.values()].reduce((a,b)=>a+b,0);if(day.hours.size>=22&&tot<5&&tot>0)return true;}return false;}},
+  {id:"spike",icon:"🕵️",name:"Detektif Lonjakan",desc:"Menangkap lonjakan beban ≥ 400 W secara live"},
+  {id:"detect",icon:"🚨",name:"Penjaga Malam",desc:"Menangkap kejadian tegangan abnormal secara live"},
+];
+function getUnlocked(){try{return new Set(JSON.parse(localStorage.getItem("twin.badges")||"[]"));}catch(e){return new Set();}}
+function unlockBadge(id){
+  const u=getUnlocked();
+  if(u.has(id))return;
+  u.add(id);localStorage.setItem("twin.badges",JSON.stringify([...u]));
+  const b=BADGES.find(x=>x.id===id);
+  if(b){showToast(`<div class="big">🏅 LENCANA BARU!</div>${b.icon} ${b.name}`,4500);sfx.levelup();logMsg("ok","🏅",`Lencana terbuka: <b>${b.name}</b>`);}
+}
+function checkBadges(){
+  const d={history:state.history,hourly:state.hourly};
+  for(const b of BADGES){if(b.check&&b.check(d))unlockBadge(b.id);}
+}
+
+// ---------- data api ----------
+async function api(path){
+  const r=await fetch(path);
+  if(!r.ok){let m="";try{m=(await r.json()).error||""}catch(e){}
+    throw new Error(m||("HTTP "+r.status));}
+  return r.json();
+}
+async function ensureHistory(hours=24){
+  if(state.history&&state.history.hours>=hours&&Date.now()-state.historyAt<5*60e3)return;
+  state.history=await api(`/api/history?hours=${hours}`);state.historyAt=Date.now();
+}
+async function ensureHourly(days=31){
+  if(state.hourly&&Date.now()-state.hourlyAt<5*60e3)return;
+  state.hourly=await api(`/api/hourly?days=${days}`);state.hourlyAt=Date.now();
+}
+async function refreshSummary(){
+  try{
+    state.summary=await api("/api/summary");state.summaryAt=Date.now();state.dbOk=true;
+  }catch(e){state.dbOk=false;}
+  updateBrief();
+}
+// kWh per hari (key WIB) -> Map key -> {dateMs, kwh, hours:Map(hourWIB->kwh)}
+function dailyMap(rows){
+  const m=new Map();
+  for(const r of rows||[]){
+    const k=dayKey(r.t);
+    if(!m.has(k))m.set(k,{dateMs:r.t-((r.t+TZ)%86400e3),kwh:0,hours:new Map()});
+    const d=m.get(k);d.kwh+=r.kwh;
+    const h=new Date(r.t+TZ).getUTCHours();
+    d.hours.set(h,(d.hours.get(h)||0)+r.kwh);
+    if(r.t<d.dateMs)d.dateMs=r.t-((r.t+TZ)%86400e3);
+  }
+  return m;
+}
+
+// ---------- SSE ----------
+function connectSSE(){
+  const es=new EventSource("/api/live");
+  es.onmessage=ev=>{
+    let m;try{m=JSON.parse(ev.data);}catch(e){return;}
+    if(m.type==="hello"){
+      state.mqtt=m.mqtt==="connected"?"connected":"reconnecting";
+      hideLoading();
+      if(m.data)ingest(m.data);
+    }else if(m.type==="reading"){
+      state.mqtt="connected";hideLoading();ingest(m.data);
+    }else if(m.type==="ping"){state.mqtt=m.mqtt==="connected"?"connected":"reconnecting";}
+    updateChips();
+  };
+  es.onerror=()=>{state.mqtt="disconnected";updateChips();};
+}
+function ingest(d){
+  state.live=d;state.dataAge=0;
+  state.ring.push({t:d.timestamp,voltage:d.voltage,current:d.current,powerW:d.power*1000,frequency:d.frequency,pF:d.pF,energy_kwh:d.energy_kwh});
+  if(state.ring.length>360)state.ring.shift();
+  evalAlerts(d);
+  updateXP(d.energy_kwh);
+  if(!state.replay)updateLiveText();
+  refreshCard();
+  checkBadges();
+}
+function hideLoading(){const l=$("#loading");if(l&&l.style.display!=="none"){l.style.display="none";logMsg("info","🎮","Selamat datang di POWER QUEST — dunia mengikuti data listrik nyatamu.");}}
+function updateChips(){
+  const c=$("#mqttChip");
+  if(state.mqtt==="connected"){c.textContent="MQTT ✓";c.className="chip live";}
+  else{c.textContent="MQTT ✗ "+state.mqtt;c.className="chip err";}
+  const lc=$("#liveChip");
+  if(state.replay){lc.className="chip replay";lc.innerHTML="⏱ REPLAY";}
+  else{lc.className="chip live";lc.innerHTML='<span class="dot"></span>LIVE';}
+}
+function updateLiveText(){
+  $("#clock").textContent=new Date(Date.now()+TZ).toISOString().substr(11,8)+" WIB";
+}
+
+// ---------- brief panel ----------
+function updateBrief(){
+  const s=state.summary;
+  if(!s){$("#minibrief").innerHTML="DB tidak terjangkau.<br>Live MQTT tetap jalan.";return;}
+  const days=dailyMap(s.days);
+  const todayK=[...days.values()].find(d=>d.dateMs>Date.now()-86400e3)||{kwh:0};
+  const arr=[...days.entries()].sort((a,b)=>a[0]-b[0]);
+  const yst=arr.length>=2?arr[arr.length-2][1]:null;
+  let html=`Hari ini: <b>${fmtId(todayK.kwh,2)} kWh</b><br>≈ <b>${fmtRp(todayK.kwh*state.tariff)}</b>`;
+  if(yst)html+=`<br>Kemarin: ${fmtId(yst.kwh,2)} kWh`;
+  if(s.token&&s.token.balance_kwh!=null)html+=`<br>Token: <b>${fmtId(s.token.balance_kwh+state.topupKwh,2)} kWh</b>`;
+  html+=`<br><span style="font-size:10px">tarif Rp${fmtId(state.tariff)}/kWh</span>`;
+  $("#minibrief").innerHTML=html;
+}
+
+// ---------- gauges ----------
+const GAUGES=[
+  {key:"voltage",label:"TEGANGAN",unit:"V",min:180,max:260,dec:0,warn:[198,235]},
+  {key:"current",label:"ARUS",unit:"A",min:0,max:10,dec:2,warn:null},
+  {key:"powerW",label:"DAYA",unit:"W",min:0,max:2000,dec:0,warn:null},
+  {key:"frequency",label:"FREKUENSI",unit:"Hz",min:49,max:51,dec:2,warn:[49.7,50.2]},
+  {key:"pF",label:"FAKTOR DAYA",unit:"",min:0,max:1,dec:2,warn:[0.8,1.01]},
+];
+const gaugeCv={};
+function buildGauges(){
+  const box=$("#gaugeList");box.innerHTML="";
+  for(const g of GAUGES){
+    const el=document.createElement("div");el.className="gauge";
+    el.innerHTML=`<div class="glabel">${g.label}</div><canvas width="186" height="118"></canvas><div class="gval">—</div><canvas class="spark" width="186" height="30"></canvas>`;
+    box.appendChild(el);
+    g._val=el.querySelector(".gval");
+    gaugeCv[g.key]={main:el.querySelector("canvas"),spark:el.querySelector(".spark")};
+  }
+}
+function gaugeColor(g,v){
+  if(!g.warn)return "#2de2e6";
+  const [a,b]=g.warn;
+  return (v>=a&&v<=b)?"#3ddc84":(v<a*0.97||v>b*1.02)?"#ff5d73":"#ffb703";
+}
+function drawGauge(g,disp){
+  const cv=gaugeCv[g.key].main,ctx=cv.getContext("2d");
+  const w=cv.width,h=cv.height;ctx.clearRect(0,0,w,h);
+  const cx=w/2,cy=52,r=40,a0=Math.PI*0.75,a1=Math.PI*2.25;
+  // zona aman
+  if(g.warn){
+    const [wa,wb]=g.warn;
+    ctx.beginPath();ctx.strokeStyle="rgba(61,220,132,.3)";ctx.lineWidth=7;
+    ctx.arc(cx,cy,r,a0+(a1-a0)*clamp((wa-g.min)/(g.max-g.min),0,1),a0+(a1-a0)*clamp((wb-g.min)/(g.max-g.min),0,1));ctx.stroke();
+  }
+  ctx.beginPath();ctx.strokeStyle="#22335c";ctx.lineWidth=7;ctx.arc(cx,cy,r,a0,a1);ctx.stroke();
+  const frac=clamp((disp-g.min)/(g.max-g.min),0,1);
+  const col=gaugeColor(g,disp);
+  if(frac>0.002){
+    ctx.beginPath();ctx.strokeStyle=col;ctx.lineWidth=7;ctx.shadowColor=col;ctx.shadowBlur=9;
+    ctx.arc(cx,cy,r,a0,a0+(a1-a0)*frac);ctx.stroke();ctx.shadowBlur=0;
+  }
+  // jarum
+  const na=a0+(a1-a0)*frac;
+  ctx.beginPath();ctx.strokeStyle="#e8f1ff";ctx.lineWidth=2;
+  ctx.moveTo(cx,cy);ctx.lineTo(cx+Math.cos(na)*(r-12),cy+Math.sin(na)*(r-12));ctx.stroke();
+  ctx.fillStyle="#e8f1ff";ctx.beginPath();ctx.arc(cx,cy,3,0,7);ctx.fill();
+  ctx.fillStyle="#5c6f96";ctx.font="9px "+getComputedStyle(document.body).fontFamily;
+  ctx.textAlign="left";ctx.fillText(g.min,6,h-4);ctx.textAlign="right";ctx.fillText(g.max,w-6,h-4);
+}
+function drawSpark(g){
+  const cv=gaugeCv[g.key].spark,ctx=cv.getContext("2d");
+  const w=cv.width,h=cv.height;ctx.clearRect(0,0,w,h);
+  const data=state.ring.map(r=>r[g.key]).filter(v=>v!=null&&!isNaN(v));
+  if(data.length<2)return;
+  let mn=Math.min(...data),mx=Math.max(...data);
+  if(mx-mn<1e-6){mn-=0.5;mx+=0.5;}
+  const col=data.length?gaugeColor(g,data[data.length-1]):"#2de2e6";
+  ctx.strokeStyle="rgba(255,255,255,.06)";ctx.strokeRect(0.5,0.5,w-1,h-1);
+  ctx.beginPath();
+  data.forEach((v,i)=>{
+    const x=4+(w-8)*i/(data.length-1),y=h-4-(h-8)*(v-mn)/(mx-mn);
+    i?ctx.lineTo(x,y):ctx.moveTo(x,y);
+  });
+  ctx.strokeStyle=col;ctx.lineWidth=1.5;ctx.stroke();
+  const lx=4+(w-8),ly=h-4-(h-8)*(data[data.length-1]-mn)/(mx-mn);
+  ctx.fillStyle=col;ctx.beginPath();ctx.arc(lx,ly,2.5,0,7);ctx.fill();
+}
+function renderGauges(){
+  for(const g of GAUGES){
+    const v=state.display[g.key];
+    drawGauge(g,v);
+    const col=gaugeColor(g,v);
+    g._val.innerHTML=`${fmtId(v,g.dec)} <span class="gunit">${g.unit}</span>`;
+    g._val.style.color=col;g._val.style.textShadow=`0 0 10px ${col}55`;
+  }
+}
+function renderSparks(){for(const g of GAUGES)drawSpark(g);}
+
+// ============================================================
+//  SCENE — dunia digital twin
+// ============================================================
+const W=1600,H=900,GROUND=700;
+const scene=$("#scene"),sctx=scene.getContext("2d");
+let view={s:1,ox:0,oy:0};
+function resizeScene(){
+  const dpr=window.devicePixelRatio||1;
+  scene.width=innerWidth*dpr;scene.height=innerHeight*dpr;
+  scene.style.width=innerWidth+"px";scene.style.height=innerHeight+"px";
+  const s=Math.min(innerWidth/W,innerHeight/H);
+  view={s:s*dpr,ox:(innerWidth-W*s)/2*dpr,oy:(innerHeight-H*s)/2*dpr};
+}
+addEventListener("resize",resizeScene);
+
+// lintasan kabel utama tiang -> meter rumah (quadratic)
+const WIRE=[{x:255,y:238},{x:700,y:420},{x:1158,y:612}];
+let wirePts=[];
+function buildWire(){
+  wirePts=[];
+  for(let i=0;i<=64;i++){const t=i/64,x=(1-t)*(1-t)*WIRE[0].x+2*(1-t)*t*WIRE[1].x+t*t*WIRE[2].x,y=(1-t)*(1-t)*WIRE[0].y+2*(1-t)*t*WIRE[1].y+t*t*WIRE[2].y;wirePts.push({x,y});}
+}
+buildWire();
+function wirePoint(t){
+  const f=clamp(t,0,1)*(wirePts.length-1),i=Math.floor(f),fr=f-i;
+  const a=wirePts[i],b=wirePts[Math.min(i+1,wirePts.length-1)];
+  return {x:lerp(a.x,b.x,fr),y:lerp(a.y,b.y,fr)};
+}
+
+// partikel, awan, riak, kunang2, burung
+const particles=[];for(let i=0;i<48;i++)particles.push({p:Math.random(),jit:0.7+Math.random()*0.6});
+const clouds=[];for(let i=0;i<6;i++)clouds.push({x:Math.random()*W,y:40+Math.random()*180,s:0.6+Math.random()*1.2,v:3+Math.random()*6});
+const ripples=[];
+const fireflies=[];for(let i=0;i<14;i++)fireflies.push({x:300+Math.random()*700,y:560+Math.random()*120,a:Math.random()*7,ph:Math.random()*7});
+const birds=[];let birdT=0;
+
+// hotspot dunia
+const HOTSPOTS=[
+  {id:"pole",name:"Tiang PLN — TEGANGAN",rect:{x:195,y:150,w:130,h:560},metric:"voltage",desc:"Sumber 1-fasa dari jaringan PLN. Klik kartu lain untuk metrik berbeda."},
+  {id:"trafo",name:"Trafo Distribusi — FREKUENSI",rect:{x:196,y:290,w:112,h:110},metric:"frequency",desc:"Stabilitas 50 Hz jaringan."},
+  {id:"meter",name:"PM5350 — DAYA",rect:{x:1096,y:596,w:126,h:96},metric:"powerW",desc:"Power meter Schneider PM5350 (Modbus RTU)."},
+  {id:"house",name:"Rumah — BEBAN",rect:{x:1030,y:180,w:500,h:520},metric:"current",desc:"Rumahmu! Lampu & peralatan menyala sesuai beban nyata."},
+  {id:"orb",name:"Token Listrik",circle:{x:1252,y:520,r:36},panel:"token",desc:"Sisa token prabayar (kWh)."},
+];
+let hoverSpot=null;
+
+function daylight(){
+  const h=new Date(Date.now()+TZ).getUTCHours()+new Date(Date.now()+TZ).getUTCMinutes()/60;
+  if(h<4.5||h>=19.5)return 0;
+  if(h<6.5)return (h-4.5)/2;
+  if(h<17.5)return 1;
+  return 1-(h-17.5)/2;
+}
+function hourFloat(){const d=new Date(Date.now()+TZ);return d.getUTCHours()+d.getUTCMinutes()/60+d.getUTCSeconds()/3600;}
+function mix(c1,c2,t){return [Math.round(lerp(c1[0],c2[0],t)),Math.round(lerp(c1[1],c2[1],t)),Math.round(lerp(c1[2],c2[2],t))];}
+const rgb=c=>`rgb(${c[0]},${c[1]},${c[2]})`;
+
+function currentVals(){ // nilai yang dipakai dunia (live atau replay)
+  if(state.replay&&state.history){
+    const s=state.history.series,i=state.replay.idx;
+    const gv=(a)=>a[i]!=null?a[i]:a[i-1];
+    return {voltage:gv(s.voltage)||0,current:gv(s.current)||0,powerW:gv(s.power)||0,frequency:gv(s.frequency)||50,pF:gv(s.pF)||0,energy_kwh:gv(s.energy)||0,t:s.t[i]};
+  }
+  return state.live?{...state.live,powerW:state.live.power*1000}:null;
+}
+
+function drawScene(dt){
+  const ctx=sctx;
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.fillStyle="#05070f";ctx.fillRect(0,0,scene.width,scene.height);
+  ctx.setTransform(view.s,0,0,view.s,view.ox,view.oy);
+  // batas dunia
+  ctx.strokeStyle="rgba(45,226,230,.12)";ctx.lineWidth=2;ctx.strokeRect(0,0,W,H);
+
+  const vals=currentVals();
+  const pw=vals?vals.powerW:0;
+  const dl=daylight(),hf=hourFloat();
+
+  // ---- langit ----
+  const top=mix([5,9,20],[100,170,235],dl),bot=mix([13,27,51],[190,225,246],dl);
+  const grad=ctx.createLinearGradient(0,0,0,GROUND);
+  grad.addColorStop(0,rgb(top));grad.addColorStop(1,rgb(bot));
+  ctx.fillStyle=grad;ctx.fillRect(0,0,W,GROUND);
+
+  // fajar/senja
+  const dusk=clamp(1-Math.abs(hf-5.75)/1.4,0,1)+clamp(1-Math.abs(hf-18.3)/1.4,0,1);
+  if(dusk>0.02){
+    const g2=ctx.createLinearGradient(0,GROUND-260,0,GROUND);
+    g2.addColorStop(0,"rgba(255,140,66,0)");g2.addColorStop(1,`rgba(255,140,66,${0.5*dusk})`);
+    ctx.fillStyle=g2;ctx.fillRect(0,GROUND-260,W,260);
+  }
+  // bintang
+  if(dl<0.5){
+    ctx.fillStyle="#fff";
+    for(let i=0;i<120;i++){
+      const x=(i*173.3)%W,y=(i*97.7)%(GROUND-200);
+      const tw=0.4+0.6*Math.abs(Math.sin(performance.now()/900+i));
+      ctx.globalAlpha=(1-dl*2)*tw*0.8;ctx.fillRect(x,y,2,2);
+    }
+    ctx.globalAlpha=1;
+  }
+  // matahari / bulan
+  const sunT=(hf-6)/12;
+  if(sunT>0&&sunT<1){
+    const sx=lerp(80,W-80,sunT),sy=GROUND-90-Math.sin(sunT*Math.PI)*430;
+    ctx.fillStyle="#ffd75e";ctx.shadowColor="#ffd75e";ctx.shadowBlur=40;
+    ctx.beginPath();ctx.arc(sx,sy,34,0,7);ctx.fill();ctx.shadowBlur=0;
+  }else{
+    const mtt=hf>=18?(hf-18)/12.5:((hf+6)%24)/12.5;
+    const mx=lerp(80,W-80,clamp(mtt,0,1)),my=GROUND-110-Math.sin(clamp(mtt,0,1)*Math.PI)*400;
+    ctx.fillStyle="#e8ecf7";ctx.shadowColor="#aab6d8";ctx.shadowBlur=24;
+    ctx.beginPath();ctx.arc(mx,my,26,0,7);ctx.fill();ctx.shadowBlur=0;
+    ctx.fillStyle=rgb(top);ctx.beginPath();ctx.arc(mx-9,my-6,22,0,7);ctx.fill();
+  }
+  // awan
+  for(const c of clouds){
+    c.x+=c.v*dt;if(c.x>W+160)c.x=-160;
+    ctx.fillStyle=`rgba(255,255,255,${0.14+dl*0.5})`;
+    for(const[ox,oy,r]of[[0,0,26],[24,6,20],[-24,7,18],[8,-10,18]]){
+      ctx.beginPath();ctx.arc(c.x+ox*c.s,c.y+oy*c.s,r*c.s,0,7);ctx.fill();
+    }
+  }
+  // gunung
+  const mFar=mix([22,35,61],[110,150,190],dl),mNear=mix([13,22,42],[70,110,145],dl);
+  ctx.fillStyle=rgb(mFar);
+  ctx.beginPath();ctx.moveTo(0,GROUND);ctx.lineTo(0,560);
+  ctx.lineTo(200,430);ctx.lineTo(430,540);ctx.lineTo(700,400);ctx.lineTo(950,550);ctx.lineTo(1250,450);ctx.lineTo(1600,560);ctx.lineTo(1600,GROUND);ctx.closePath();ctx.fill();
+  ctx.fillStyle=rgb(mNear);
+  ctx.beginPath();ctx.moveTo(0,GROUND);ctx.lineTo(0,620);ctx.lineTo(300,530);ctx.lineTo(600,640);ctx.lineTo(900,540);ctx.lineTo(1250,650);ctx.lineTo(1600,560);ctx.lineTo(1600,GROUND);ctx.closePath();ctx.fill();
+  // tanah
+  ctx.fillStyle=rgb(mix([13,31,20],[42,84,52],dl));ctx.fillRect(0,GROUND,W,H-GROUND);
+  ctx.strokeStyle="rgba(45,226,230,.15)";ctx.lineWidth=1;
+  ctx.beginPath();ctx.moveTo(0,GROUND);ctx.lineTo(W,GROUND);ctx.stroke();
+  for(let x=0;x<W;x+=100){ctx.beginPath();ctx.moveTo(x,GROUND);ctx.lineTo(x-30,H);ctx.stroke();}
+
+  // ---- tiang & trafo ----
+  const glow=clamp(pw/1500,0,1);
+  ctx.fillStyle=rgb(mix([40,32,22],[92,70,50],dl));
+  ctx.fillRect(240,190,22,GROUND-190+40);
+  ctx.fillRect(180,205,150,10);ctx.fillRect(190,252,130,8);
+  ctx.fillStyle="#5b6b85";
+  for(const ix of[195,250,312]){ctx.fillRect(ix-3,196,6,9);}
+  // trafo
+  ctx.fillStyle=rgb(mix([40,50,74],[90,108,142],dl));
+  ctx.strokeStyle="#141b2c";ctx.lineWidth=3;
+  ctx.beginPath();ctx.roundRect(200,300,104,96,10);ctx.fill();ctx.stroke();
+  ctx.fillStyle="#1a2438";ctx.font="bold 13px "+getComputedStyle(document.body).fontFamily;
+  ctx.textAlign="center";ctx.fillText("PLN",252,340);ctx.font="10px "+getComputedStyle(document.body).fontFamily;ctx.fillText("TRAFO",252,356);
+  if(pw>1){ // sirat trafo
+    const t=performance.now()/300;
+    ctx.strokeStyle=`rgba(45,226,230,${0.25+0.2*Math.sin(t)*glow})`;ctx.lineWidth=2;
+    ctx.beginPath();ctx.arc(252,348,62+3*Math.sin(t),0,7);ctx.stroke();
+  }
+  // kabel sumber dari luar layar
+  ctx.strokeStyle="#1c2740";ctx.lineWidth=4;
+  for(const y of[198,244]){
+    ctx.beginPath();ctx.moveTo(-40,y+10);ctx.quadraticCurveTo(120,y+34,240,y+6);ctx.stroke();
+    if(pw>1){ctx.strokeStyle=`rgba(255,183,3,${0.15+glow*0.3})`;ctx.lineWidth=2;
+      ctx.beginPath();ctx.moveTo(-40,y+10);ctx.quadraticCurveTo(120,y+34,240,y+6);ctx.stroke();ctx.strokeStyle="#1c2740";ctx.lineWidth=4;}
+  }
+  ctx.textAlign="left";ctx.fillStyle="rgba(143,163,200,.9)";ctx.font="10px "+getComputedStyle(document.body).fontFamily;
+  ctx.fillText("◀ SUMBER PLN",14,180);
+
+  // ---- rumah ----
+  drawHouse(ctx,dl,pw,vals);
+
+  // ---- kabel utama ----
+  ctx.strokeStyle="#141b2c";ctx.lineWidth=5;
+  ctx.beginPath();ctx.moveTo(WIRE[0].x,WIRE[0].y);ctx.quadraticCurveTo(WIRE[1].x,WIRE[1].y,WIRE[2].x,WIRE[2].y);ctx.stroke();
+  if(pw>1){
+    ctx.strokeStyle=`rgba(255,183,3,${0.25+glow*0.45})`;ctx.lineWidth=2;
+    ctx.beginPath();ctx.moveTo(WIRE[0].x,WIRE[0].y);ctx.quadraticCurveTo(WIRE[1].x,WIRE[1].y,WIRE[2].x,WIRE[2].y);ctx.stroke();
+  }
+
+  // ---- partikel energi ----
+  const target=clamp(Math.round(pw/50),0,42);
+  let alive=0;
+  for(const p of particles){
+    if(alive>=target){p.p=-1;continue;}
+    alive++;
+    if(p.p<0){if(Math.random()<0.3)p.p=0;else continue;}
+    p.p+=dt*(0.05+pw/1600*0.45)*p.jit;
+    if(p.p>=1){ripples.push({x:WIRE[2].x,y:WIRE[2].y,r:4,a:0.9});p.p=0;continue;}
+    const pt=wirePoint(p.p);
+    ctx.fillStyle="#ffd166";ctx.shadowColor="#ffb703";ctx.shadowBlur=10;
+    ctx.beginPath();ctx.arc(pt.x,pt.y,3.4,0,7);ctx.fill();
+    ctx.beginPath();ctx.arc(pt.x,pt.y,7,0,7);ctx.fillStyle="rgba(255,183,3,.25)";ctx.fill();
+    ctx.shadowBlur=0;
+  }
+  // riak di meter
+  for(let i=ripples.length-1;i>=0;i--){
+    const r=ripples[i];r.r+=60*dt;r.a-=1.6*dt;
+    if(r.a<=0){ripples.splice(i,1);continue;}
+    ctx.strokeStyle=`rgba(255,209,102,${r.a})`;ctx.lineWidth=2;
+    ctx.beginPath();ctx.arc(r.x,r.y,r.r,0,7);ctx.stroke();
+  }
+
+  // ---- meter box ----
+  drawMeter(ctx,vals,pw,dl);
+
+  // ---- orb token ----
+  drawOrb(ctx,dl);
+
+  // ---- satwa ----
+  if(dl>0.5){ // burung
+    birdT+=dt;
+    if(birdT>26){birdT=0;birds.push({x:-40,y:120+Math.random()*140,v:60+Math.random()*40,ph:Math.random()*7});}
+    for(let i=birds.length-1;i>=0;i--){const b=birds[i];b.x+=b.v*dt;
+      if(b.x>W+60){birds.splice(i,1);continue;}
+      const fl=Math.sin(performance.now()/120+b.ph)*6;
+      ctx.strokeStyle="rgba(20,30,50,.8)";ctx.lineWidth=2;
+      ctx.beginPath();ctx.moveTo(b.x-10,b.y+fl);ctx.lineTo(b.x,b.y);ctx.lineTo(b.x+10,b.y+fl);ctx.stroke();}
+  }
+  if(dl<0.35){ // kunang-kunang
+    for(const f of fireflies){
+      f.a+=(Math.random()-0.5)*2.2*dt;f.a=clamp(f.a,-1,1);
+      f.x+=Math.cos(f.a)*22*dt;f.y+=Math.sin(f.a)*14*dt;
+      if(f.x<260)f.x=260;if(f.x>1010)f.x=1010;if(f.y<540)f.y=540;if(f.y>690)f.y=690;
+      const gl=0.3+0.7*Math.abs(Math.sin(performance.now()/700+f.ph));
+      ctx.fillStyle=`rgba(163,255,120,${gl*(1-dl*3)})`;
+      ctx.shadowColor="#a3ff78";ctx.shadowBlur=8;
+      ctx.beginPath();ctx.arc(f.x,f.y,2,0,7);ctx.fill();ctx.shadowBlur=0;
+    }
+  }
+
+  // ---- hover outline ----
+  if(hoverSpot){
+    const hs=hoverSpot.rect||hoverSpot.circle;
+    ctx.strokeStyle="#2de2e6";ctx.lineWidth=2;ctx.setLineDash([6,5]);
+    if(hs.x!==undefined&&!hs.r)ctx.strokeRect(hs.x,hs.y,hs.w,hs.h);
+    else if(hs.r){ctx.beginPath();ctx.arc(hs.x,hs.y,hs.r,0,7);ctx.stroke();}
+    ctx.setLineDash([]);
+  }
+
+  // ---- label beban di atas rumah ----
+  if(vals){
+    const lbl=pw<300?"RINGAN":pw<700?"SEDANG":pw<1200?"BERAT":"SANGAT BERAT";
+    const txt=`BEBAN ${lbl}: ${fmtId(pw)} W`;
+    ctx.font="bold 12px "+getComputedStyle(document.body).fontFamily;
+    const tw=ctx.measureText(txt).width;
+    ctx.fillStyle="rgba(8,12,26,.85)";ctx.fillRect(1270-tw/2-10,150,tw+20,24);
+    ctx.strokeStyle=pw<700?"#3ddc84":pw<1200?"#ffb703":"#ff5d73";ctx.strokeRect(1270-tw/2-10,150,tw+20,24);
+    ctx.fillStyle=ctx.strokeStyle;ctx.textAlign="center";ctx.fillText(txt,1270,166);ctx.textAlign="left";
+  }
+
+  // ---- overlay replay ----
+  if(state.replay){
+    ctx.fillStyle="rgba(255,183,3,.06)";ctx.fillRect(0,0,W,H);
+    for(let y=0;y<H;y+=4){ctx.fillStyle="rgba(0,0,0,.08)";ctx.fillRect(0,y,W,1);}
+  }
+}
+
+// rumah + jendela + peralatan sesuai tier beban
+function drawHouse(ctx,dl,pw,vals){
+  const wall=rgb(mix([84,80,72],[229,219,203],dl)),roof=rgb(mix([92,44,18],[179,84,30],dl));
+  const dark=rgb(mix([26,30,40],[70,74,86],dl));
+  // badan
+  ctx.fillStyle=wall;ctx.fillRect(1050,330,440,GROUND-330);
+  ctx.strokeStyle="rgba(0,0,0,.35)";ctx.lineWidth=3;ctx.strokeRect(1050,330,440,GROUND-330);
+  // atap
+  ctx.fillStyle=roof;
+  ctx.beginPath();ctx.moveTo(1020,335);ctx.lineTo(1270,185);ctx.lineTo(1520,335);ctx.closePath();ctx.fill();
+  ctx.strokeStyle="rgba(0,0,0,.3)";ctx.stroke();
+  // pintu
+  ctx.fillStyle=dark;ctx.fillRect(1290,610,72,90);
+  ctx.fillStyle="#ffb703";ctx.beginPath();ctx.arc(1348,655,3,0,7);ctx.fill();
+  // jendela: [x,y,waktif-tier]
+  const windows=[
+    {x:1090,y:380,tier:25,type:"lamp"},
+    {x:1235,y:380,tier:120,type:"fan"},
+    {x:1380,y:380,tier:300,type:"tv"},
+    {x:1090,y:500,tier:600,type:"ac"},
+    {x:1380,y:500,tier:1000,type:"kitchen"},
+  ];
+  for(const w of windows){
+    const on=pw>=w.tier;
+    ctx.fillStyle="#151b29";ctx.fillRect(w.x,w.y,90,80);
+    if(on){
+      const g=ctx.createLinearGradient(w.x,w.y,w.x,w.y+80);
+      g.addColorStop(0,"rgba(255,214,102,.95)");g.addColorStop(1,"rgba(255,160,40,.75)");
+      ctx.fillStyle=g;ctx.shadowColor="#ffb703";ctx.shadowBlur=18;
+      ctx.fillRect(w.x+6,w.y+6,78,68);ctx.shadowBlur=0;
+      // ikon peralatan
+      ctx.save();ctx.beginPath();ctx.rect(w.x+6,w.y+6,78,68);ctx.clip();
+      if(w.type==="lamp"){ctx.fillStyle="#fff8e0";ctx.beginPath();ctx.arc(w.x+45,w.y+38,14,0,7);ctx.fill();ctx.strokeStyle="#fff8e0";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(w.x+45,w.y+52);ctx.lineTo(w.x+45,w.y+62);ctx.stroke();}
+      if(w.type==="fan"){const r=performance.now()/(pw>600?70:160);ctx.strokeStyle="#fff";ctx.lineWidth=3;
+        for(let b=0;b<3;b++){const a=r+b*2.09;ctx.beginPath();ctx.moveTo(w.x+45,w.y+40);ctx.lineTo(w.x+45+Math.cos(a)*24,w.y+40+Math.sin(a)*24);ctx.stroke();}
+        ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(w.x+45,w.y+40,5,0,7);ctx.fill();}
+      if(w.type==="tv"){ctx.fillStyle=`rgba(120,200,255,${0.6+0.35*Math.random()})`;ctx.fillRect(w.x+14,w.y+18,62,40);ctx.strokeStyle="#fff";ctx.lineWidth=2;ctx.strokeRect(w.x+14,w.y+18,62,40);ctx.fillStyle="rgba(255,255,255,.7)";ctx.fillRect(w.x+40,w.y+62,10,4);}
+      if(w.type==="ac"){ctx.fillStyle="#eaf4ff";ctx.fillRect(w.x+10,w.y+30,70,22);ctx.fillStyle="#9fd4ff";for(let i=0;i<5;i++)ctx.fillRect(w.x+14+i*13,w.y+34,9,2);ctx.fillStyle="rgba(160,220,255,.6)";for(let i=0;i<3;i++){const yy=w.y+56+((performance.now()/500+i*20)%18);ctx.fillRect(w.x+24+i*16,yy,3,8);}}
+      if(w.type==="kitchen"){ctx.fillStyle="#fff";ctx.fillRect(w.x+18,w.y+42,54,16);ctx.fillStyle="rgba(255,255,255,.5)";for(let i=0;i<3;i++){const yy=w.y+30-((performance.now()/400+i*26)%20);ctx.fillRect(w.x+30+i*14,yy,3,10);}}
+      ctx.restore();
+    }
+    ctx.strokeStyle=dark;ctx.lineWidth=4;ctx.strokeRect(w.x,w.y,90,80);
+    ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(w.x+45,w.y);ctx.lineTo(w.x+45,w.y+80);ctx.stroke();
+  }
+  // unit AC luar ruangan
+  ctx.fillStyle=rgb(mix([60,66,80],[210,220,232],dl));ctx.fillRect(1462,540,66,54);
+  ctx.strokeStyle="#141b2c";ctx.strokeRect(1462,540,66,54);
+  if(pw>=600){
+    const r=performance.now()/80;
+    ctx.save();ctx.translate(1495,567);ctx.rotate(r);
+    ctx.strokeStyle="#2de2e6";ctx.lineWidth=2;
+    for(let b=0;b<3;b++){const a=b*2.09;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(Math.cos(a)*18,Math.sin(a)*18);ctx.stroke();}
+    ctx.restore();
+  }
+}
+
+// kotak meter PM5350 di dinding
+function drawMeter(ctx,vals,pw,dl){
+  const x=1106,y=606,w=104,h=74;
+  ctx.fillStyle="#1a2233";ctx.strokeStyle="#0b0f1a";ctx.lineWidth=3;
+  ctx.beginPath();ctx.roundRect(x,y,w,h,6);ctx.fill();ctx.stroke();
+  ctx.strokeStyle="#3c4c6e";ctx.lineWidth=1;ctx.strokeRect(x+6,y+6,w-12,h-12);
+  // LCD
+  ctx.fillStyle="#0a1f14";ctx.fillRect(x+10,y+10,w-20,34);
+  ctx.fillStyle="#54ff9f";ctx.font="bold 13px "+getComputedStyle(document.body).fontFamily;
+  ctx.fillText((vals?(vals.powerW/1000).toFixed(3):"0.000")+" kW",x+14,y+30);
+  ctx.font="9px "+getComputedStyle(document.body).fontFamily;
+  ctx.fillText(fmtId(vals?vals.energy_kwh:0,1)+" kWh",x+14,y+40);
+  // label
+  ctx.fillStyle="#8fa3c8";ctx.font="8px "+getComputedStyle(document.body).fontFamily;
+  ctx.fillText("PM5350 MODBUS",x+10,y+52);ctx.fillText("SLAVE 1 · RTU",x+10,y+62);
+  // LED impuls: semakin cepat = semakin besar daya
+  const period=clamp(360000/Math.max(pw,1),110,3600);
+  const on=(performance.now()%period)<period*0.22;
+  ctx.fillStyle=on?"#ff5d73":"#33141c";
+  if(on){ctx.shadowColor="#ff5d73";ctx.shadowBlur=12;}
+  ctx.beginPath();ctx.arc(x+w-18,y+18,5,0,7);ctx.fill();ctx.shadowBlur=0;
+}
+
+// orb token melayang
+function drawOrb(ctx,dl){
+  const o=1252,oy=520+Math.sin(performance.now()/700)*7,r=34;
+  let fill=0,col="#3ddc84";
+  const tok=state.summary?.token;
+  if(tok&&tok.balance_kwh!=null){
+    const eff=tok.balance_kwh+state.topupKwh;
+    const days=dailyMap(state.summary?.days);
+    const arr=[...days.values()].filter(d=>d.hours.size>=20);
+    const burn=arr.length?arr.reduce((a,d)=>a+d.kwh,0)/arr.length:8;
+    const left=eff/Math.max(burn,0.1);
+    fill=clamp(left/14,0,1);
+    col=left<2?"#ff5d73":left<5?"#ffb703":"#3ddc84";
+  }
+  ctx.fillStyle="rgba(10,16,32,.9)";ctx.strokeStyle=col;ctx.lineWidth=3;
+  ctx.shadowColor=col;ctx.shadowBlur=16;
+  ctx.beginPath();ctx.arc(o,oy,r,0,7);ctx.fill();ctx.stroke();ctx.shadowBlur=0;
+  // isi level
+  ctx.save();ctx.beginPath();ctx.arc(o,oy,r-4,0,7);ctx.clip();
+  ctx.fillStyle=col+"55";ctx.fillRect(o-r,oy+r-r*2*fill-4,r*2,r*2*fill+8);
+  ctx.restore();
+  ctx.fillStyle=col;ctx.font="bold 12px "+getComputedStyle(document.body).fontFamily;
+  ctx.textAlign="center";
+  ctx.fillText("🔋",o,oy+1);
+  ctx.font="8px "+getComputedStyle(document.body).fontFamily;ctx.fillStyle="#8fa3c8";
+  ctx.fillText("TOKEN",o,oy+r+13);ctx.textAlign="left";
+}
+
+// ---------- input: hotspot ----------
+function toWorld(e){
+  const dpr=window.devicePixelRatio||1;
+  return {x:(e.clientX*dpr-view.ox)/view.s,y:(e.clientY*dpr-view.oy)/view.s};
+}
+function hitTest(p){
+  for(const h of HOTSPOTS){
+    if(h.circle){const dx=p.x-h.circle.x,dy=p.y-h.circle.y;if(dx*dx+dy*dy<=h.circle.r*h.circle.r)return h;}
+    else if(h.rect&&p.x>=h.rect.x&&p.x<=h.rect.x+h.rect.w&&p.y>=h.rect.y&&p.y<=h.rect.y+h.rect.h)return h;
+  }
+  return null;
+}
+scene.addEventListener("mousemove",e=>{
+  const p=toWorld(e);hoverSpot=hitTest(p);
+  scene.style.cursor=hoverSpot?"pointer":"default";
+  const tip=$("#tip");
+  if(hoverSpot){tip.style.display="block";tip.textContent=hoverSpot.name;
+    tip.style.left=(e.clientX+14)+"px";tip.style.top=(e.clientY+10)+"px";}
+  else tip.style.display="none";
+});
+scene.addEventListener("mouseleave",()=>{hoverSpot=null;$("#tip").style.display="none";});
+scene.addEventListener("click",e=>{
+  const p=toWorld(e);const h=hitTest(p);
+  if(!h)return;
+  sfx.click();
+  if(h.panel){openPanel(h.panel);return;}
+  showCard(h,e.clientX,e.clientY);
+});
+function fmtMetric(m,v){
+  if(m==="voltage")return[fmtId(v,0),"V"];
+  if(m==="current")return[fmtId(v,2),"A"];
+  if(m==="powerW")return[fmtId(v,0),"W"];
+  if(m==="frequency")return[fmtId(v,2),"Hz"];
+  return[fmtId(v,2),""];
+}
+let cardOpen=null;
+function showCard(h,x,y){
+  cardOpen=h;
+  const c=$("#card");
+  $("#cardT").textContent=h.name;
+  c.style.display="block";
+  c.style.left=clamp(x+16,8,innerWidth-260)+"px";
+  c.style.top=clamp(y-40,8,innerHeight-220)+"px";
+  refreshCard();
+}
+function refreshCard(){
+  if(!cardOpen)return;
+  const h=cardOpen,vals=currentVals();
+  const v=vals?vals[h.metric]:null;
+  const[t,u]=fmtMetric(h.metric,v);
+  $("#cardV").innerHTML=t+(u?` <small>${u}</small>`:"");
+  $("#cardD").textContent=h.desc;
+  // sparkline dari ring
+  const cv=$("#cardS"),ctx=cv.getContext("2d");
+  const w=cv.width,hh=cv.height;ctx.clearRect(0,0,w,hh);
+  const data=state.ring.map(r=>r[h.metric]).filter(x=>x!=null&&!isNaN(x)).slice(-60);
+  if(data.length>1){
+    let mn=Math.min(...data),mx=Math.max(...data);if(mx-mn<1e-6){mn-=.5;mx+=.5;}
+    ctx.beginPath();
+    data.forEach((vv,i)=>{const xx=6+(w-12)*i/(data.length-1),yy=hh-6-(hh-12)*(vv-mn)/(mx-mn);i?ctx.lineTo(xx,yy):ctx.moveTo(xx,yy);});
+    ctx.strokeStyle="#2de2e6";ctx.lineWidth=2;ctx.stroke();
+  }
+}
+$("#cardX").addEventListener("click",()=>{$("#card").style.display="none";cardOpen=null;});
+
+// ---------- chart helpers ----------
+function setupCv(cv,h){
+  const dpr=window.devicePixelRatio||1;
+  const w=cv.clientWidth||cv.parentElement.clientWidth-24;
+  cv.width=w*dpr;cv.height=h*dpr;
+  const ctx=cv.getContext("2d");ctx.setTransform(dpr,0,0,dpr,0,0);
+  return {ctx,w,h};
+}
+const FONT="10px "+getComputedStyle(document.body).fontFamily;
+function niceTicks(mn,mx,n){
+  const span=mx-mn||1,step0=span/n,mag=Math.pow(10,Math.floor(Math.log10(step0)));
+  const step=[1,2,2.5,5,10].map(m=>m*mag).find(s=>span/s<=n)||mag*10;
+  const out=[];for(let v=Math.ceil(mn/step)*step;v<=mx+1e-9;v+=step)out.push(+v.toFixed(6));
+  return out;
+}
+function attachHover(cv,cb){
+  cv.addEventListener("mousemove",e=>{
+    const r=cv.getBoundingClientRect();
+    cb(e.clientX-r.left,e.clientY-r.top);
+  });
+  cv.addEventListener("mouseleave",()=>{$("#tip").style.display="none";cb(null);});
+}
+function tipAt(x,y,html){
+  const t=$("#tip");t.style.display="block";t.innerHTML=html;
+  t.style.left=clamp(x+14,4,innerWidth-170)+"px";t.style.top=clamp(y+10,4,innerHeight-40)+"px";
+}
+
+// line chart sederhana (t[], v[]) — dipakai utk daya 24 jam
+function drawLineChart(cv,ts,vs,opt){
+  const {ctx,w,h}=setupCv(cv,opt.h||200);
+  const L=46,R=10,T=12,B=24;
+  ctx.clearRect(0,0,w,h);
+  const pts=ts.map((t,i)=>({t,v:vs[i]})).filter(p=>p.v!=null);
+  if(!pts.length){ctx.fillStyle="#5c6f96";ctx.font=FONT;ctx.fillText("tidak ada data",L,h/2);return;}
+  let mn=Math.min(...pts.map(p=>p.v)),mx=Math.max(...pts.map(p=>p.v));
+  if(mx-mn<1e-6){mn-=1;mx+=1;}const pad=(mx-mn)*0.08;mn-=pad;mx+=pad;
+  const X=t=>L+(w-L-R)*(t-pts[0].t)/Math.max(pts[pts.length-1].t-pts[0].t,1);
+  const Y=v=>T+(h-T-B)*(1-(v-mn)/(mx-mn));
+  ctx.strokeStyle="rgba(143,163,200,.15)";ctx.fillStyle="#8fa3c8";ctx.font=FONT;
+  for(const tv of niceTicks(mn,mx,4)){
+    ctx.beginPath();ctx.moveTo(L,Y(tv));ctx.lineTo(w-R,Y(tv));ctx.stroke();
+    ctx.textAlign="right";ctx.fillText(fmtId(tv,opt.dec??0),L-5,Y(tv)+3);
+  }
+  const t0=pts[0].t,t1=pts[pts.length-1].t;
+  for(let i=0;i<=6;i++){
+    const t=t0+(t1-t0)*i/6;
+    ctx.textAlign="center";ctx.fillText(fmtWIB(t),X(t),h-8);
+  }
+  // area + garis
+  ctx.beginPath();pts.forEach((p,i)=>{i?ctx.lineTo(X(p.t),Y(p.v)):ctx.moveTo(X(p.t),Y(p.v));});
+  ctx.strokeStyle=opt.color||"#2de2e6";ctx.lineWidth=2;ctx.stroke();
+  ctx.lineTo(X(pts[pts.length-1].t),Y(mn));ctx.lineTo(X(pts[0].t),Y(mn));ctx.closePath();
+  ctx.fillStyle=(opt.color||"#2de2e6")+"22";ctx.fill();
+  ctx.textAlign="left";ctx.fillStyle="#8fa3c8";ctx.fillText(opt.unit||"",L,10);
+  // hover
+  attachHover(cv,(x,y)=>{
+    if(x==null){cv._hx=null;return;}
+    let best=null,bd=1e9;
+    for(const p of pts){const d=Math.abs(X(p.t)-x);if(d<bd){bd=d;best=p;}}
+    if(!best||bd>30)return;
+    cv._hx=X(best.t);cv._hy=Y(best.v);
+    tipAt(cv.getBoundingClientRect().left+x, cv.getBoundingClientRect().top+y,
+      `${fmtWIB(best.t,true)}<br><b>${fmtId(best.v,opt.dec??0)} ${opt.unit||""}</b>`);
+    // redraw marker ringan
+    ctx.clearRect(0,0,w,h);
+    drawLineChart.body(cv,ctx,w,h,pts,mn,mx,X,Y,opt,L,R,T,B);
+  });
+}
+drawLineChart.body=(cv,ctx,w,h,pts,mn,mx,X,Y,opt,L,R,T,B)=>{
+  // frame ulang sederhana (grid + garis + marker)
+  ctx.strokeStyle="rgba(143,163,200,.15)";ctx.fillStyle="#8fa3c8";ctx.font=FONT;
+  for(const tv of niceTicks(mn,mx,4)){ctx.beginPath();ctx.moveTo(L,Y(tv));ctx.lineTo(w-R,Y(tv));ctx.stroke();ctx.textAlign="right";ctx.fillText(fmtId(tv,opt.dec??0),L-5,Y(tv)+3);}
+  const t0=pts[0].t,t1=pts[pts.length-1].t;
+  for(let i=0;i<=6;i++){const t=t0+(t1-t0)*i/6;ctx.textAlign="center";ctx.fillText(fmtWIB(t),X(t),h-8);}
+  ctx.beginPath();pts.forEach((p,i)=>{i?ctx.lineTo(X(p.t),Y(p.v)):ctx.moveTo(X(p.t),Y(p.v));});
+  ctx.strokeStyle=opt.color||"#2de2e6";ctx.lineWidth=2;ctx.stroke();
+  ctx.lineTo(X(pts[pts.length-1].t),Y(mn));ctx.lineTo(X(pts[0].t),Y(mn));ctx.closePath();
+  ctx.fillStyle=(opt.color||"#2de2e6")+"22";ctx.fill();
+  if(cv._hx!=null){ctx.strokeStyle="rgba(232,241,255,.4)";ctx.beginPath();ctx.moveTo(cv._hx,T);ctx.lineTo(cv._hx,h-B);ctx.stroke();
+    ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(cv._hx,cv._hy,3.5,0,7);ctx.fill();}
+};
+
+// bar chart harian
+function drawBarChart(cv,data,opt){
+  const {ctx,w,h}=setupCv(cv,opt.h||200);
+  const L=46,R=8,T=12,B=26;
+  ctx.clearRect(0,0,w,h);
+  if(!data.length){ctx.fillStyle="#5c6f96";ctx.font=FONT;ctx.fillText("tidak ada data",L,h/2);return;}
+  const mx=Math.max(...data.map(d=>d.v),0.5);
+  ctx.strokeStyle="rgba(143,163,200,.15)";ctx.fillStyle="#8fa3c8";ctx.font=FONT;
+  for(const tv of niceTicks(0,mx,4)){
+    const y=T+(h-T-B)*(1-tv/mx);
+    ctx.beginPath();ctx.moveTo(L,y);ctx.lineTo(w-R,y);ctx.stroke();
+    ctx.textAlign="right";ctx.fillText(fmtId(tv,opt.dec??1),L-5,y+3);
+  }
+  const bw=(w-L-R)/data.length;
+  data.forEach((d,i)=>{
+    const bh=(h-T-B)*d.v/mx;
+    const x=L+i*bw+bw*0.15;
+    ctx.fillStyle=opt.color||"#ffb703";
+    ctx.fillRect(x,h-B-bh,bw*0.7,Math.max(bh,1));
+    if(i%Math.ceil(data.length/8)===0){
+      ctx.save();ctx.fillStyle="#8fa3c8";ctx.textAlign="center";
+      ctx.fillText(d.label,x+bw*0.35,h-9);ctx.restore();
+    }
+  });
+  ctx.textAlign="left";ctx.fillStyle="#8fa3c8";ctx.fillText(opt.unit||"",L,10);
+  attachHover(cv,(x,y)=>{
+    if(x==null)return;
+    const i=clamp(Math.floor((x-L)/bw),0,data.length-1);
+    tipAt(cv.getBoundingClientRect().left+x,cv.getBoundingClientRect().top+y,
+      `${data[i].label}<br><b>${fmtId(data[i].v,opt.dec??1)} ${opt.unit||""}</b>`);
+  });
+}
+
+// heatmap 7 hari × 24 jam
+function drawHeatmap(cv,daysArr){
+  const {ctx,w,h}=setupCv(cv,7*34+26);
+  const L=56,T=16,cs=26,cell=Math.min((w-L-6)/24,cs);
+  ctx.clearRect(0,0,w,h);
+  let mx=0.1;for(const d of daysArr)for(const v of d.hoursArr)mx=Math.max(mx,v);
+  const ramp=v=>{
+    const t=clamp(v/mx,0,1);
+    if(t<0.02)return "#101828";
+    if(t<0.35){const k=t/0.35;return `rgb(${Math.round(27+k*100)},${Math.round(36+k*50)},${Math.round(56+k*0)})`;}
+    if(t<0.7){const k=(t-0.35)/0.35;return `rgb(${Math.round(127+k*128)},${Math.round(86+k*69)},${Math.round(56+k*67)})`;}
+    const k=(t-0.7)/0.3;return `rgb(${Math.round(255)},${Math.round(155+k*52)},${Math.round(123+k*46)})`;
+  };
+  ctx.font=FONT;
+  daysArr.forEach((d,r)=>{
+    ctx.fillStyle="#8fa3c8";ctx.textAlign="right";ctx.fillText(d.label,L-8,T+r*cs+cell/2+3);
+    d.hoursArr.forEach((v,c)=>{
+      ctx.fillStyle=ramp(v);
+      ctx.fillRect(L+c*cell,T+r*cs,cell-2,cs-2);
+    });
+  });
+  ctx.fillStyle="#8fa3c8";ctx.textAlign="center";
+  for(let c=0;c<24;c+=3)ctx.fillText(pad2(c),L+c*cell+cell/2,T-4);
+  ctx.textAlign="left";ctx.fillText("jam WIB · kWh/jam",L,T+7*cs+12);
+  attachHover(cv,(x,y)=>{
+    if(x==null)return;
+    const c=Math.floor((x-L)/cell),r=Math.floor((y-T)/cs);
+    if(c<0||c>23||r<0||r>=daysArr.length)return;
+    tipAt(cv.getBoundingClientRect().left+x,cv.getBoundingClientRect().top+y,
+      `${daysArr[r].label} ${pad2(c)}:00<br><b>${fmtId(daysArr[r].hoursArr[c],2)} kWh</b>`);
+  });
+}
+
+// ---------- panel ----------
+const PANELS={stats:"📊 STATISTIK & BIAYA",token:"🔋 TOKEN LISTRIK PRABAYAR",badges:"🏆 LENCANA (ACHIEVEMENTS)",tt:"⏱ PERJALANAN WAKTU",help:"❓ BANTUAN"};
+let openName=null;
+function closePanel(){
+  $("#modal").classList.remove("open");
+  $$(".dbtn").forEach(b=>b.classList.remove("active"));
+  if(openName==="tt")exitReplay();
+  openName=null;
+}
+$("#mclose").addEventListener("click",()=>{sfx.click();closePanel();});
+$("#modal").addEventListener("click",e=>{if(e.target.id==="modal")closePanel();});
+
+async function openPanel(name){
+  sfx.click();
+  openName=name;
+  $("#modal").classList.add("open");
+  $("#mtitle").textContent=PANELS[name];
+  $$(".dbtn").forEach(b=>b.classList.toggle("active",b.dataset.panel===name));
+  $("#card").style.display="none";
+  const body=$("#mbody");
+  body.innerHTML='<div style="color:var(--mut);padding:20px">Memuat data…</div>';
+  try{
+    if(name==="stats")await panelStats(body);
+    else if(name==="token")await panelToken(body);
+    else if(name==="badges")await panelBadges(body);
+    else if(name==="tt")await panelTT(body);
+    else if(name==="help")panelHelp(body);
+  }catch(e){
+    body.innerHTML=`<div class="warnnote">Gagal memuat data: ${e.message}<br>Pastikan PostgreSQL aktif lalu buka ulang panel ini.</div>`;
+  }
+  updateChips();
+}
+$$(".dbtn").forEach(b=>b.addEventListener("click",()=>openPanel(b.dataset.panel)));
+
+// ---- panel: statistik ----
+async function panelStats(body){
+  await Promise.all([ensureHourly(31),ensureHistory(24),refreshSummary()]);
+  const s=state.summary;
+  const days=dailyMap(state.hourly.rows);
+  const arr=[...days.entries()].sort((a,b)=>a[0]-b[0]);
+  const todayK=arr.length?arr[arr.length-1]:null;
+  const yst=arr.length>=2?arr[arr.length-2][1]:null;
+  const week=arr.slice(-8,-1).reduce((a,[k,d])=>a+d.kwh,0);
+  const month=arr.reduce((a,[k,d])=>a+d.kwh,0);
+  const avg=arr.length>=2?month/(arr.length-1):month;
+  // hari ini vs kemarin (jam sama)
+  let cmp="";
+  if(todayK&&yst){
+    const nowH=new Date(Date.now()+TZ).getUTCHours();
+    const tK=[...todayK[1].hours.entries()].filter(([h])=>h<=nowH).reduce((a,[h,v])=>a+v,0);
+    const yK=[...yst.hours.entries()].filter(([h])=>h<=nowH).reduce((a,[h,v])=>a+v,0);
+    if(yK>0.05){const pct=(tK-yK)/yK*100;
+      cmp=`<div class="ts ${pct>0?"up":"dn"}">${pct>0?"▲":"▼"} ${fmtId(Math.abs(pct),0)}% vs kemarin (jam sama)</div>`;}
+  }
+  const ps=s?.power_stats;
+  const bars=arr.map(([k,d])=>({label:dayLabel(d.dateMs).slice(4),v:+d.kwh.toFixed(2)}));
+  body.innerHTML=`
+    <div class="tiles">
+      <div class="tile"><div class="tl">HARI INI</div><div class="tv">${fmtId(todayK?todayK[1].kwh:0,2)} <small>kWh</small></div>${cmp}</div>
+      <div class="tile"><div class="tl">HARI INI (RP)</div><div class="tv">${fmtRp((todayK?todayK[1].kwh:0)*state.tariff)}</div><div class="ts">proyeksi penuh: ${fmtRp((todayK?todayK[1].kwh:0)*state.tariff/Math.max((new Date(Date.now()+TZ).getUTCHours()+1)/24,0.15))}</div></div>
+      <div class="tile"><div class="tl">KEMARIN</div><div class="tv">${fmtId(yst?yst.kwh:0,2)} <small>kWh</small></div><div class="ts">${fmtRp((yst?yst.kwh:0)*state.tariff)}</div></div>
+      <div class="tile"><div class="tl">7 HARI</div><div class="tv">${fmtId(week,1)} <small>kWh</small></div><div class="ts">${fmtRp(week*state.tariff)}</div></div>
+      <div class="tile"><div class="tl">RERATA/HARI</div><div class="tv">${fmtId(avg,2)} <small>kWh</small></div><div class="ts">${fmtRp(avg*state.tariff)}/hari</div></div>
+      <div class="tile"><div class="tl">PUNCAK HARI INI</div><div class="tv">${ps?fmtId(ps.today_max_w,0):"—"} <small>W</small></div><div class="ts">rerata ${ps?fmtId(ps.today_avg_w,0):"—"} W</div></div>
+    </div>
+    <div class="tarifrow">💰 Tarif listrik: Rp <input id="inpTarif" type="number" step="0.01" value="${state.tariff}"> /kWh
+      <button class="mini" id="btnTarif">SIMPAN</button><span style="color:var(--mut);font-size:11px">default PLN R-1 900VA: Rp 1.444,70</span></div>
+    <div class="chartbox"><h4>DAYA 24 JAM TERAKHIR (W) — 15 menit</h4><canvas id="chP24"></canvas></div>
+    <div class="chartbox"><h4>KONSUMSI HARIAN (kWh)</h4><canvas id="chD30"></canvas></div>
+    <div class="chartbox"><h4>HEATMAP KONSUMSI — 7 HARI × 24 JAM</h4><canvas id="chHeat"></canvas></div>`;
+  $("#btnTarif").addEventListener("click",()=>{
+    const v=parseFloat($("#inpTarif").value);
+    if(v>0){state.tariff=v;localStorage.setItem("twin.tariff",String(v));sfx.ok();updateBrief();openPanel("stats");}
+  });
+  const ser=state.history.series;
+  requestAnimationFrame(()=>{
+    drawLineChart($("#chP24"),ser.t,ser.power,{color:"#2de2e6",unit:"W",h:190});
+    drawBarChart($("#chD30"),bars,{color:"#ffb703",unit:"kWh/hari",h:190,dec:1});
+    const days7=arr.slice(-7).map(([k,d])=>{
+      const hoursArr=[];for(let h=0;h<24;h++)hoursArr.push(+(d.hours.get(h)||0).toFixed(3));
+      return {label:dayLabel(d.dateMs),hoursArr};
+    });
+    drawHeatmap($("#chHeat"),days7);
+  });
+}
+
+// ---- panel: token ----
+async function panelToken(body){
+  await refreshSummary();
+  const s=state.summary;
+  if(!s||!s.token){body.innerHTML='<div class="warnnote">Data token tidak tersedia (tabel meter_tokens / PostgreSQL).</div>';return;}
+  const real=s.token.balance_kwh;
+  const eff=real+state.topupKwh;
+  const days=dailyMap(s.days);
+  const full=[...days.values()].filter(d=>d.hours.size>=20);
+  const burn=full.length?full.reduce((a,d)=>a+d.kwh,0)/full.length:8;
+  const daysLeft=eff/Math.max(burn,0.05);
+  const eta=new Date(Date.now()+daysLeft*86400e3);
+  const st=daysLeft<2?["#ff5d73","KRITIS"]:daysLeft<5?["#ffb703","SIWAS"]:["#3ddc84","AMAN"];
+  const pct=clamp(eff/30*100,0,100);
+  body.innerHTML=`
+    <div class="tiles">
+      <div class="tile"><div class="tl">SALDO TOKEN</div><div class="tv">${fmtId(eff,2)} <small>kWh</small></div><div class="ts">≈ ${fmtRp(eff*state.tariff)}</div></div>
+      <div class="tile"><div class="tl">LAJU PEMAKAIAN</div><div class="tv">${fmtId(burn,2)} <small>kWh/hari</small></div><div class="ts">rerata ${full.length||"—"} hari penuh terakhir</div></div>
+      <div class="tile"><div class="tl">PERKIRAAN HABIS</div><div class="tv">${fmtId(daysLeft,1)} <small>hari</small></div><div class="ts">≈ ${dayLabel(eta.getTime())}</div></div>
+      <div class="tile"><div class="tl">STATUS</div><div class="tv" style="color:${st[0]}">${st[1]}</div><div class="ts">update ${s.token.updated_at?fmtWIB(s.token.updated_at,true):"—"}</div></div>
+    </div>
+    <div class="tokbar"><div class="tokfill" style="width:${pct}%;background:linear-gradient(90deg,${st[0]},${st[0]}aa)"></div><div class="toktxt">${fmtId(eff,1)} / 30 kWh</div></div>
+    <div class="tokmeta"><span>tangki acuan 30 kWh</span><span>1 kWh = 1 unit token (token_manager.js)</span></div>
+    ${real<0?'<div class="warnnote">⚠️ Saldo di DB bernilai negatif — meter/token manager perlu di-top-up atau direset.</div>':""}
+    <div class="ttrow">🧪 Simulasi isi ulang (hanya di browser ini): +<input id="inpTop" type="number" step="0.1" min="0" value="10"> kWh
+      <button class="mini" id="btnTop">TAMBAH</button>
+      ${state.topupKwh>0?`<button class="mini" id="btnTopReset">HAPUS SIMULASI (${fmtId(state.topupKwh,1)} kWh)</button>`:""}
+    </div>`;
+  $("#btnTop").addEventListener("click",()=>{
+    const v=parseFloat($("#inpTop").value);
+    if(v>0){state.topupKwh+=v;localStorage.setItem("twin.topup",String(state.topupKwh));sfx.ok();openPanel("token");}
+  });
+  const rb=$("#btnTopReset");
+  if(rb)rb.addEventListener("click",()=>{state.topupKwh=0;localStorage.setItem("twin.topup","0");openPanel("token");});
+}
+
+// ---- panel: badges ----
+async function panelBadges(body){
+  await Promise.all([ensureHistory(24).catch(()=>{}),ensureHourly(31).catch(()=>{})]);
+  checkBadges();
+  const unlocked=getUnlocked();
+  body.innerHTML='<div class="badges">'+BADGES.map(b=>`
+    <div class="badge ${unlocked.has(b.id)?"unlocked":""}">
+      <div class="bic">${b.icon}</div>
+      <div><div class="bn">${unlocked.has(b.id)?b.name:"???"}</div><div class="bd">${b.desc}</div></div>
+    </div>`).join("")+"</div>"+
+    `<div style="color:var(--mut);font-size:11px;margin-top:12px">Lencana dihitung dari data nyata (24 jam terakhir, 30 hari agregat, kejadian live). Terbuka: ${unlocked.size}/${BADGES.length}</div>`;
+}
+
+// ---- panel: time travel ----
+async function panelTT(body){
+  await ensureHistory(24);
+  const n=state.history.series.t.length;
+  if(n<2){body.innerHTML='<div class="warnnote">Riwayat belum cukup.</div>';return;}
+  if(!state.replay)state.replay={idx:Math.floor(n/2),playing:false};
+  const r=state.replay;
+  const tt=state.history.series.t;
+  body.innerHTML=`
+    <p style="color:var(--mut);font-size:11px;line-height:1.6;margin-bottom:10px">
+      Geser waktu untuk melihat kondisi listrik <b style="color:var(--am)">24 jam terakhir</b> (resolusi 15 menit).
+      Dunia, gauge, dan rumah akan mengikuti nilai historis. Tekan PUTAR untuk animasi.</p>
+    <div class="slrow">
+      <button class="mini" id="btnPlay">${r.playing?"⏸ JEDA":"▶ PUTAR"}</button>
+      <input type="range" id="slTime" min="0" max="${n-1}" value="${r.idx}" step="1">
+      <span class="sltime" id="slLabel">${fmtWIB(tt[r.idx],true)}</span>
+    </div>
+    <div class="slrow" style="justify-content:center;gap:14px">
+      <span style="color:var(--mut);font-size:11px">kecepatatan</span>
+      ${[1,2,4].map(sp=>`<button class="mini spd" data-sp="${sp}">${sp}×</button>`).join("")}
+    </div>
+    <div class="tiles" id="ttTiles" style="margin-top:12px"></div>
+    <button class="mini" id="btnExit" style="margin-top:8px">⏹ KELUAR DARI REPLAY → LIVE</button>`;
+  const sl=$("#slTime");
+  function frameLabel(){ $("#slLabel").textContent=fmtWIB(tt[r.idx],true);renderTTTiles(); }
+  sl.addEventListener("input",()=>{r.idx=+sl.value;r.playing=false;clearInterval(r.timer);$("#btnPlay").textContent="▶ PUTAR";frameLabel();});
+  $("#btnPlay").addEventListener("click",()=>{
+    r.playing=!r.playing;$("#btnPlay").textContent=r.playing?"⏸ JEDA":"▶ PUTAR";
+    if(r.playing){r.timer=setInterval(()=>{r.idx=(r.idx+1)%n;sl.value=r.idx;frameLabel();
+      if(openName!=="tt"){clearInterval(r.timer);}},700/(r.speed||1));}
+    else clearInterval(r.timer);
+  });
+  $$(".spd").forEach(b=>b.addEventListener("click",()=>{r.speed=+b.dataset.sp;$$(".spd").forEach(x=>x.style.borderColor="");b.style.borderColor="var(--am)";}));
+  renderTTTiles();
+  updateChips();
+}
+function renderTTTiles(){
+  const el=$("#ttTiles");if(!el||!state.replay)return;
+  const s=state.history.series,i=state.replay.idx;
+  const gv=a=>a[i]!=null?a[i]:(a[i-1]!=null?a[i-1]:null);
+  const rows=[["Waktu",fmtWIB(s.t[i],true)+" WIB"],["Tegangan",(gv(s.voltage)??"—")+" V"],["Arus",(gv(s.current)??"—")+" A"],["Daya",(gv(s.power)!=null?fmtId(gv(s.power),0):"—")+" W"],["Frekuensi",(gv(s.frequency)??"—")+" Hz"],["Faktor daya",(gv(s.pF)??"—")+""]];
+  el.innerHTML=rows.map(([a,b])=>`<div class="tile"><div class="tl">${a.toUpperCase()}</div><div class="tv" style="font-size:15px">${b}</div></div>`).join("");
+}
+function exitReplay(){
+  if(state.replay){clearInterval(state.replay.timer);state.replay=null;}
+  $("#replaybanner").style.display="none";
+  updateChips();updateLiveText();
+}
+
+// ---- panel: help ----
+function panelHelp(body){
+  body.innerHTML=`
+    <div class="helpsec"><h4>🌍 DUNIA</h4>
+      <p>Setiap elemen mengikuti data listrik <b>nyata</b> dari meter PM5350 (MQTT <code>pm/json</code>, tiap ±10 detik):</p>
+      <ul style="margin-left:16px">
+        <li><b>Partikel kuning</b> di kabel = arus energi. Makin banyak & cepat = beban makin besar.</li>
+        <li><b>Rumah</b>: lampu, kipas, TV, AC, dan dapur menyala bertingkat sesuai daya (25/120/300/600/1000 W).</li>
+        <li><b>Kotak PM5350</b>: layar menampilkan kW & kWh, LED merah berkedip makin cepat saat beban naik.</li>
+        <li><b>Orb 🔋</b>: sisa token prabayar — hijau/amber/merah sesuai perkiraan hari tersisa.</li>
+        <li>Langit mengikuti jam WIB sungguhan (siang/malam, fajar, kunang-kunang 🌙).</li>
+      </ul></div>
+    <div class="helpsec"><h4>🖱 INTERAKSI</h4>
+      <p>Klik <b>tiang</b> (tegangan), <b>trafo</b> (frekuensi), <b>meter</b> (daya), <b>rumah</b> (arus/beban), atau <b>orb</b> (token) untuk kartu detail + grafik mini. Tombol bawah: <kbd>1</kbd> statistik <kbd>2</kbd> token <kbd>3</kbd> lencana <kbd>4</kbd> perjalanan waktu <kbd>5</kbd> bantuan. <kbd>T</kbd>=time travel, <kbd>M</kbd>=suara, <kbd>Esc</kbd>=tutup.</p></div>
+    <div class="helpsec"><h4>⚡ SEBERGUNA APA?</h4>
+      <ul style="margin-left:16px">
+        <li>Pantau tegangan/frekuensi — deteksi <i>sag/swell</i> PLN lewat Mission Log.</li>
+        <li>Estimasi biaya harian & bulanan (tarif bisa diubah di panel Statistik).</li>
+        <li>Perkiraan kapan token listrik habis + simulasi isi ulang.</li>
+        <li>Time travel: telusuri kejadian 24 jam terakhir, mis. mencari penyebab lonjakan.</li>
+      </ul></div>
+    <div class="helpsec"><h4>🗄 SUMBER DATA</h4>
+      <p>Live: MQTT broker lokal topik <code>pm/json</code> · Riwayat: PostgreSQL <code>meter_readings</code> + agregat <code>v_meter_15m</code> & <code>hourly_consumption_kwh</code> · Token: tabel <code>meter_tokens</code>. Server twin: <code>twin/server.js</code>.</p></div>`;
+}
+
+// ---------- keyboard ----------
+addEventListener("keydown",e=>{
+  if(e.target.tagName==="INPUT")return;
+  const k=e.key.toLowerCase();
+  if(k==="escape"){closePanel();$("#card").style.display="none";cardOpen=null;}
+  if(k==="m")toggleSound();
+  if(k==="t"){openName==="tt"?closePanel():openPanel("tt");}
+  const map={"1":"stats","2":"token","3":"badges","4":"tt","5":"help"};
+  if(map[k])openPanel(map[k]);
+});
+
+// ---------- sound toggle ----------
+function toggleSound(){
+  state.sound=!state.sound;
+  localStorage.setItem("twin.sound",state.sound?"1":"0");
+  $("#btnSound").textContent=state.sound?"🔊":"🔇";
+  if(state.sound)sfx.ok();
+}
+$("#btnSound").addEventListener("click",toggleSound);
+if(state.sound)$("#btnSound").textContent="🔊";
+
+// ---------- main loop ----------
+let lastT=performance.now();
+function loop(now){
+  const dt=clamp((now-lastT)/1000,0,0.1);lastT=now;
+  // nilai tampilan (halus)
+  const v=currentVals();
+  if(v){
+    const t=1-Math.exp(-dt*3.5);
+    state.display.voltage=lerp(state.display.voltage,v.voltage||0,t);
+    state.display.current=lerp(state.display.current,v.current||0,t);
+    state.display.powerW=lerp(state.display.powerW,v.powerW||0,t);
+    state.display.frequency=lerp(state.display.frequency,v.frequency||50,t);
+    state.display.pF=lerp(state.display.pF,v.pF||0,t);
+  }
+  drawScene(dt);
+  renderGauges();
+  // banner replay
+  if(state.replay&&state.history){
+    $("#replaybanner").style.display="block";
+    $("#rbTime").textContent=fmtWIB(state.history.series.t[state.replay.idx],true)+" WIB";
+  }
+  requestAnimationFrame(loop);
+}
+
+// ---------- umur data ----------
+setInterval(()=>{
+  if(state.dataAge!=null)state.dataAge+=1;
+  const chip=$("#mqttChip");
+  if(state.live&&state.dataAge>35&&state.mqtt==="connected"){state.mqtt="stale";updateChips();}
+},1000);
+
+// ---------- init ----------
+buildGauges();
+resizeScene();
+renderGauges();
+updateChips();
+connectSSE();
+refreshSummary().then(()=>{updateBrief();checkBadges();hideLoading();});
+setTimeout(hideLoading,6000); // fallback: dunia tetap tampil walau broker sibuk
+setInterval(()=>{refreshSummary();},60e3);
+setInterval(()=>{renderSparks();if(cardOpen)refreshCard();},5000);
+setInterval(()=>{if(!state.replay)updateLiveText();},1000);
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
