@@ -1,6 +1,29 @@
 <!doctype html>
 <html lang="id">
 <head>
+<script>
+// Diagnostik tampil: error apa pun muncul sebagai banner, bukan halaman kosong
+window.addEventListener("error", (e) => {
+  if (window.__twin3dOK) return;
+  let d = document.getElementById("__errbanner");
+  if (!d && document.body) {
+    d = document.createElement("div"); d.id = "__errbanner";
+    d.style.cssText = "position:fixed;bottom:0;left:0;right:0;z-index:99999;background:#dc2626;color:#fff;font:12px/1.5 monospace;padding:10px 14px;white-space:pre-wrap";
+    document.body.appendChild(d);
+  }
+  if (d) d.textContent = "⚠️ Error: " + (e.message || e) + " (" + (e.filename || "").split("/").pop() + ":" + e.lineno + ")";
+}, true);
+window.addEventListener("DOMContentLoaded", () => {
+  setTimeout(() => {
+    if (window.__twin3dOK) return;
+    const m = document.getElementById("mount");
+    if (m && !m.querySelector("canvas")) m.innerHTML =
+      '<div style="display:flex;height:100%;align-items:center;justify-content:center;text-align:center;padding:20px;font-size:14px;color:#55605a">' +
+      '⏳ Scene 3D belum termuat — kemungkinan koneksi ke cdn.jsdelivr.net lambat/blok.<br>' +
+      'Muat ulang halaman, atau cek koneksi internet.</div>';
+  }, 12000);
+});
+</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>House Power Twin — PM5350</title>
@@ -1321,6 +1344,7 @@ renderer.setAnimationLoop((tms) => {
   // LED meter berkedip ∝ daya
   meterLed.material.color.setHex((tSec * (0.5 + (curPower() ?? 0) / 600)) % 1 < 0.5 ? 0xdc2626 : 0x5a1a1a);
   renderer.render(scene, camera);
+  window.__twin3dOK = true;
 });
 
 /* refresh periodik ringan */

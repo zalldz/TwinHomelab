@@ -98,7 +98,11 @@ app.use(express.json());
 // Halaman default = House Power Twin (rumah-twin.html).
 // index.html (POWER QUEST) & rumah3d.html tetap bisa diakses via /index.html & /rumah3d.html.
 app.get("/", (req, res) => res.sendFile(path.join(__dirname, "public", "rumah-twin.html")));
-app.use(express.static(path.join(__dirname, "public")));
+app.use(express.static(path.join(__dirname, "public"), {
+    setHeaders(res, filePath) {
+        if (filePath.endsWith(".html")) res.setHeader("Cache-Control", "no-cache");
+    }
+}));
 
 // ---- SSE: stream live ----
 app.get("/api/live", (req, res) => {
