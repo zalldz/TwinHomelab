@@ -3,7 +3,7 @@
 // Tanpa dependensi baru: express, mqtt, pg sudah dipakai proyek ini.
 //
 // Endpoint:
-//   GET /                    -> UI (twin/public/index.html)
+//   GET /                    -> UI (twin/public/rumah-twin.html — House Power Twin)
 //   GET /api/live            -> SSE stream pembacaan real-time
 //   GET /api/summary         -> ringkasan: token, kWh hari ini/kemarin/minggu
 //   GET /api/history?hours=  -> agregat 15 menit semua metrik (maks 168 jam)
@@ -94,6 +94,10 @@ for (const ev of ["close", "offline", "reconnect"]) {
 // ==================== EXPRESS ====================
 const app = express();
 app.use(express.json());
+
+// Halaman default = House Power Twin (rumah-twin.html).
+// index.html (POWER QUEST) & rumah3d.html tetap bisa diakses via /index.html & /rumah3d.html.
+app.get("/", (req, res) => res.sendFile(path.join(__dirname, "public", "rumah-twin.html")));
 app.use(express.static(path.join(__dirname, "public")));
 
 // ---- SSE: stream live ----

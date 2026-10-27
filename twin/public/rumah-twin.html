@@ -964,6 +964,7 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 mount.appendChild(renderer.domElement);
+renderer.setSize(mount.clientWidth || 800, mount.clientHeight || 500);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 200);
 const controls = new OrbitControls(camera, renderer.domElement);
@@ -989,9 +990,9 @@ Object.assign(sun.shadow.camera, { left:-12, right:12, top:12, bottom:-12, far:5
 sun.shadow.camera.updateProjectionMatrix();
 scene.add(sun);
 
-scene.add(Object.assign(new THREE.Mesh(new THREE.PlaneGeometry(80, 80),
-  new THREE.MeshStandardMaterial({ color:0x39463a, roughness:1 })),
-  { rotation:-Math.PI/2, position:new THREE.Vector3(0,-0.02,0), receiveShadow:true }));
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.MeshStandardMaterial({ color:0x39463a, roughness:1 }));
+ground.rotation.x = -Math.PI/2; ground.position.set(0, -0.02, 0); ground.receiveShadow = true;
+scene.add(ground);
 const road = new THREE.Mesh(new THREE.PlaneGeometry(40, 2.4), new THREE.MeshStandardMaterial({ color:0x3a3a42, roughness:1 }));
 road.rotation.x = -Math.PI/2; road.position.set(0, -0.01, -(CZ + 1.2)); road.receiveShadow = true; scene.add(road);
 for (let i = -3; i <= 3; i++) {
