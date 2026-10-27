@@ -65,7 +65,7 @@ button:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
 h2{font-size:15px}h3{font-size:15px}
 /* ---- 3D view ---- */
 .view-wrap{position:relative}
-.dt-view{height:min(62vh,640px);border-radius:12px;overflow:hidden;border:1px solid var(--line);background:#cfe0ee}
+.dt-view{height:min(80vh,920px);border-radius:14px;overflow:hidden;border:1px solid var(--line);background:#cfe0ee;box-shadow:0 10px 30px -18px rgba(29,35,39,.45)}
 .dt-view canvas{display:block}
 .ovl-tl{position:absolute;left:12px;top:12px;z-index:3;display:flex;flex-direction:column;align-items:flex-start;gap:6px}
 .ovl-tr{position:absolute;right:12px;top:12px;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:62%}
@@ -144,7 +144,7 @@ dl.gloss{display:grid;grid-template-columns:minmax(90px,max-content) 1fr;gap:6px
 dl.gloss dt{font-weight:700;font-family:"IBM Plex Mono",monospace}
 dl.gloss dd{color:#33403a}
 @media (max-width:760px){
-  .dt-view{height:52vh}
+  .dt-view{height:62vh}
   .wrap{padding:10px}
   .hdr,.bar{padding-left:12px;padding-right:12px}
 }
@@ -172,7 +172,6 @@ dl.gloss dd{color:#33403a}
   </div>
   <nav class="tabs" aria-label="Bagian">
     <button data-tab="twin"   aria-current="page">🏠 TWIN</button>
-    <button data-tab="sensor">📈 SENSOR</button>
     <button data-tab="ctrl">🎚 KENDALI</button>
     <button data-tab="help">❓ PANDUAN</button>
   </nav>
@@ -205,7 +204,7 @@ dl.gloss dd{color:#33403a}
         <div>
           <div class="lt">ALIRAN ENERGI</div>
           <div class="lrow"><span class="sw" style="background:#2563eb"></span>Titik bergerak = aliran dari meter PLN (kecepatan ∝ daya)</div>
-          <div class="lrow"><span class="sw" style="background:var(--ok)"></span>Cincin ruangan = ruangan aktif (lampu nyala)</div>
+          <div class="lrow"><span class="sw" style="background:#2563eb"></span>Garis biru = jalur kabel meter → ruangan</div>
         </div>
         <div>
           <div class="lt">BEACON RUANGAN</div>
@@ -251,6 +250,35 @@ dl.gloss dd{color:#33403a}
   <!-- KPI -->
   <div class="kpis" id="kpis"></div>
 
+
+  <!-- ===== MONITORING SENSOR (di bawah rumah) ===== -->
+  <div style="margin-top:4px">
+    <h2 style="margin:0;font-size:20px">📈 Monitoring Sensor</h2>
+    <div style="font-size:13px;color:var(--mut);margin-top:2px">Telemetri nyata dari Schneider PM5350 via Modbus RTU → MQTT → PostgreSQL · agregat 15 menit</div>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px" id="chCards"></div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:12px;align-items:start">
+    <div class="card">
+    <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:baseline">
+      <h3 style="margin:0" id="chTitle">Daya Aktif — 24 jam</h3>
+      <span style="font-size:11px;color:var(--mut2)">arahkan kursor ke grafik untuk detail</span>
+    </div>
+    <div style="position:relative;margin-top:10px">
+      <svg id="bigChart" viewBox="0 0 640 228" width="100%" role="img" style="display:block;touch-action:pan-y"></svg>
+      <div class="tip" id="chTip" hidden></div>
+    </div>
+  </div>
+    <div class="card">
+    <h3 style="margin:0">Peta Panas Konsumsi — 7 hari × 24 jam</h3>
+    <div style="font-size:12px;color:var(--mut)">kWh per jam (WIB) · artefak reset meter sudah difilter sisi server</div>
+    <div class="heat" id="heat"></div>
+  </div>
+  </div>
+
+  <!-- ===== STATUS RUANGAN & BEBAN ===== -->
+  <div id="roomMount"></div>
+
+  <!-- ===== LOG KEJADIAN ===== -->
   <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start">
     <div class="card" style="flex:999 1 420px;min-width:0">
       <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px">
@@ -265,29 +293,6 @@ dl.gloss dd{color:#33403a}
   </div>
 </section>
 
-<!-- ================= TAB SENSOR ================= -->
-<section id="tab-sensor" class="main" hidden>
-  <div>
-    <h2 style="font-size:20px">Monitoring Sensor</h2>
-    <div style="font-size:13px;color:var(--mut);margin-top:2px">Telemetri nyata dari Schneider PM5350 via Modbus RTU → MQTT → PostgreSQL · agregat 15 menit</div>
-  </div>
-  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px" id="chCards"></div>
-  <div class="card">
-    <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:baseline">
-      <h3 style="margin:0" id="chTitle">Daya Aktif — 24 jam</h3>
-      <span style="font-size:11px;color:var(--mut2)">arahkan kursor ke grafik untuk detail</span>
-    </div>
-    <div style="position:relative;margin-top:10px">
-      <svg id="bigChart" viewBox="0 0 640 228" width="100%" role="img" style="display:block;touch-action:pan-y"></svg>
-      <div class="tip" id="chTip" hidden></div>
-    </div>
-  </div>
-  <div class="card">
-    <h3 style="margin:0">Peta Panas Konsumsi — 7 hari × 24 jam</h3>
-    <div style="font-size:12px;color:var(--mut)">kWh per jam (WIB) · artefak reset meter sudah difilter sisi server</div>
-    <div class="heat" id="heat"></div>
-  </div>
-</section>
 
 <!-- ================= TAB KENDALI ================= -->
 <section id="tab-ctrl" class="main" hidden>
@@ -519,8 +524,7 @@ document.querySelector(".tabs").addEventListener("click", e => {
   document.querySelectorAll(".tabs button").forEach(x => {
     if (x === b) x.setAttribute("aria-current", "page"); else x.removeAttribute("aria-current");
   });
-  for (const t of ["twin","sensor","ctrl","help"]) $("#tab-" + t).hidden = t !== S.tab;
-  if (S.tab === "sensor") { renderChCards(); drawBigChart(); renderHeat(); }
+  for (const t of ["twin","ctrl","help"]) $("#tab-" + t).hidden = t !== S.tab;
   if (S.tab === "ctrl") renderCtrl();
 });
 $("#btnLive").onclick = () => {
@@ -736,10 +740,10 @@ function renderRooms() {
   let host = $("#roomList");
   if (!host) {
     host = document.createElement("div");
-    host.innerHTML = `<div class="card" style="margin-top:12px"><h3 style="margin:0 0 4px">Status Ruangan &amp; Beban</h3>` +
+    host.innerHTML = `<div class="card"><h3 style="margin:0 0 4px">Status Ruangan &amp; Beban</h3>` +
       `<div style="font-size:12px;color:var(--mut)">HA = status nyata · est = alokasi dari daya terukur · beacon di scene 3D mengikuti tabel ini</div>` +
       `<div id="roomList"></div></div>`;
-    $("#tab-twin").appendChild(host);
+    $("#roomMount").appendChild(host);
     host = host.querySelector("#roomList");
   }
   const plan = getPlan();
@@ -1211,7 +1215,7 @@ const flows = [];
       const d = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), new THREE.MeshBasicMaterial({ color:0x2563eb }));
       scene.add(d); dots.push(d);
     }
-    flows.push({ key, a:meterPos, b:to, dots });
+    flows.push({ key, line, a:meterPos, b:to, dots });
   }
 }
 function applyFlows(dt) {
