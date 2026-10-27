@@ -183,14 +183,20 @@ Dashboard twin gaya industrial (Three.js + IBM Plex, tanpa build step) dengan
 Digital Twin*, tapi semua angka berasal dari PM5350:
 
 - **Tab TWIN**: scene 3D cutaway denah rumah + **titik aliran energi** dari
-  meter PLN (kecepatan ∝ beban), beacon per ruangan (hijau = lampu nyala dari
-  HA), storyline naratif, **putar ulang 24 jam** (scrubber + tanda kejadian
+  meter PLN (kecepatan ∝ beban), beacon per ruangan (hijau = ada beban nyala),
+  **dua teknisi mini** yang masuk lewat pintu dan berkeliling memeriksa
+  pemakaian (gelembung di atas kepala = perkiraan watt ruangan yang diperiksa),
+  storyline naratif, **putar ulang 24 jam** (scrubber + tanda kejadian
   sag/swell/lonjakan), KPI ber-sparkline, dan log kejadian real-time
   (deteksi sag/swell/frekuensi/lonjakan/reset meter dari SSE).
 - **Tab SENSOR**: kartu kanal V/A/W/Hz (status NORMAL/PERIKSA), grafik 24 jam
   dengan kursor detail, peta panas konsumsi 7×24 jam.
 - **Tab KENDALI**: toggle perangkat Home Assistant, isi token / set saldo,
   tarif listrik (tersimpan di localStorage).
+- **Status Ruangan & Beban**: rincian perangkat per ruangan (lampu, kipas,
+  blower, kulkas, magiccom, mesincuci, mesin air, AC — watt sesuai instalasi
+  asli). Perangkat yang punya entity HA mengikuti status nyata; sisanya
+  dialokasikan dari daya terukur (est).
 - **Tab PANDUAN**: tur 8 langkah + glosarium.
 
 ---

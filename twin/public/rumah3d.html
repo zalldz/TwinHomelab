@@ -338,10 +338,11 @@ async function pullHA() {
 // nyala per ruangan: cocokkan nama entitas HA dgn kata kunci ruangan,
 // fallback estimasi daya (ambang kW berbeda per ruangan)
 const ROOM_KEYS = {
-  rt:     { kw:"cafe|ruang ?tamu|living", tier:150 },
-  dapur:  { kw:"dapur|kitchen|saklar", tier:300 },
-  kamar1: { kw:"kamar(?!.*(belakang|2))|lampu[_ ]?kamar", tier:80 },
-  kamar2: { kw:"belakang|kamar[ _]?2", tier:80 },
+  teras:  { kw:"saklar_switch_1", tier:60 },
+  rt:     { kw:"saklar_switch_2", tier:150 },
+  dapur:  { kw:"cafe|dapur|kitchen", tier:300 },
+  kamar1: { kw:"kipas|blower|lampu[_ ]?kamar", tier:120 },
+  kamar2: { kw:"belakang|kamar[ _]?2", tier:120 },
 };
 function haOnFor(key) {
   if (!haOK || !haEntities?.length) return null;

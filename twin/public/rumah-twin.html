@@ -80,6 +80,9 @@ input[type=range]{width:100%;height:30px;accent-color:var(--teal);cursor:pointer
 .roomrow{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid #f0f2f0;font-size:13px}
 .roomrow .nm{flex:1;min-width:0}
 .roomrow .dm{color:var(--mut2);font-size:11px;font-family:"IBM Plex Mono",monospace}
+.drow{display:flex;gap:8px;align-items:center;font-size:12px;color:#33403a;padding:2px 0 2px 22px}
+.drow span:first-child{flex:1;min-width:0}
+.drow .dm{color:var(--mut2);font-size:11px}
 .srcrow{display:flex;justify-content:space-between;gap:10px;padding:5px 0;font-size:12.5px;border-bottom:1px solid #f0f2f0}
 .srcrow:last-child{border-bottom:none}
 .srcrow .k{color:var(--mut)}
@@ -185,6 +188,7 @@ dl.gloss dd{color:#33403a}
           <div class="lt">BEACON RUANGAN</div>
           <div class="lrow"><span class="sw" style="background:var(--ok)"></span>Hijau — lampu ruangan NYALA</div>
           <div class="lrow"><span class="sw" style="background:#9aa39e"></span>Abu — mati / tanpa data HA</div>
+          <div class="lrow"><span class="sw" style="background:var(--teal)"></span>Dua teknisi mini berkeliling — gelembung di atas kepala mereka = perkiraan pemakaian ruangan yang diperiksa</div>
         </div>
         <div style="color:var(--mut)">Klik lantai ruangan untuk info. Mode dinding POTONGAN melihat isi rumah.</div>
       </div>
@@ -623,13 +627,39 @@ function updStory() {
 
 /* ==================== STATUS RUANGAN (aside TWIN) ==================== */
 const ROOM_KEYS = {
-  rt:     { n:"Ruang Tamu", kw:"cafe|ruang ?tamu|living", tier:150 },
-  dapur:  { n:"Dapur", kw:"dapur|kitchen|saklar", tier:300 },
-  kamar1: { n:"Kamar 1", kw:"kamar(?!.*(belakang|2))|lampu[_ ]?kamar", tier:80 },
-  kamar2: { n:"Kamar 2", kw:"belakang|kamar[ _]?2", tier:80 },
+  teras:  { n:"Teras",      kw:"saklar_switch_1", tier:60 },
+  rt:     { n:"Ruang Tamu", kw:"saklar_switch_2", tier:150 },
+  km1:    { n:"KM 1",       kw:"", tier:40 },
+  kamar1: { n:"Kamar 1",    kw:"kipas|blower|lampu[_ ]?kamar", tier:120 },
+  dapur:  { n:"Dapur",      kw:"cafe|dapur|kitchen", tier:300 },
+  kamar2: { n:"Kamar 2",    kw:"belakang|kamar[ _]?2", tier:120 },
 };
+// Perangkat listrik per ruangan (watt dari user, 27 Okt 2026).
+// ha = entity_id HA pengendalinya; tanpa ha = dialokasikan dari daya terukur.
+const DEVICES = [
+  { room:"teras",  n:"Lampu Teras",      w:24,  ha:"switch.saklar_switch_1" },
+  { room:"rt",     n:"Lampu Ruang Tamu", w:12,  ha:"switch.saklar_switch_2" },
+  { room:"rt",     n:"Mesin Air",        w:450 },
+  { room:"km1",    n:"Lampu KM 1",       w:9 },
+  { room:"kamar1", n:"Lampu Kamar",      w:12,  ha:"light.lampu_kamar" },
+  { room:"kamar1", n:"Kipas",            w:150, ha:"switch.kipas_switch_1" },
+  { room:"kamar1", n:"Blower",           w:200, ha:"switch.blower" },
+  { room:"dapur",  n:"Lampu Dapur",      w:12,  ha:"switch.bardi_wall_switch_eu_2_gang_2_switch_1" },
+  { room:"dapur",  n:"Saklar Dapur 2",   w:0,   ha:"switch.bardi_wall_switch_eu_2_gang_2_switch_2" },
+  { room:"dapur",  n:"Kulkas",           w:300 },
+  { room:"dapur",  n:"Magiccom",         w:300 },
+  { room:"dapur",  n:"Mesincuci",        w:600 },
+  { room:"kamar2", n:"Lampu Putih",      w:12,  ha:"switch.bardi_wall_switch_eu_2_gang_switch_1" },
+  { room:"kamar2", n:"Lampu Biru",       w:6,   ha:"switch.bardi_wall_switch_eu_2_gang_switch_2" },
+  { room:"kamar2", n:"AC",               w:300 },
+];
+function devStateOf(eid) {
+  const e = S.haEntities?.find(x => x.entity_id === eid);
+  if (e && (e.state === "on" || e.state === "off")) return e.state === "on";
+  return null;
+}
 function haMatchedFor(key) {
-  if (!S.haOK || !S.haEntities?.length) return [];
+  if (!S.haOK || !S.haEntities?.length || !ROOM_KEYS[key]?.kw) return [];
   const re = new RegExp(ROOM_KEYS[key].kw, "i");
   return S.haEntities.filter(e => (e.domain === "light" || e.domain === "switch") && (re.test(e.name) || re.test(e.entity_id)));
 }
@@ -640,27 +670,75 @@ function haOnFor(key) {
   if (m.every(e => e.state === "unavailable" || e.state === "unknown")) return null;
   return false;
 }
-function roomOn(key) {
+// Alokasi beban: perangkat ber-HA mengikuti status nyata; sisanya dinyalakan
+// greedy agar total mendekati daya terukur. Kulkas selalu dianggap nyala (kompresor siklus).
+function estPlan() {
+  const plan = new Map();
+  let acc = 0;
+  for (const d of DEVICES) {
+    if (!d.ha) continue;
+    const s = devStateOf(d.ha);
+    if (s != null) { plan.set(d, s); if (s) acc += d.w; }
+  }
+  let rem = Math.max(0, (curPower() ?? 0) - acc);
+  for (const d of DEVICES.filter(x => !plan.has(x)).sort((a,b) => b.w - a.w)) {
+    if (d.n === "Kulkas") { plan.set(d, true); continue; }
+    if (d.w > 0 && rem >= d.w) { plan.set(d, true); rem -= d.w; }
+    else plan.set(d, false);
+  }
+  return plan;
+}
+let PLAN = null, PLAN_AT = 0;
+function getPlan() {
+  if (!PLAN || Date.now() - PLAN_AT > 2000) { PLAN = estPlan(); PLAN_AT = Date.now(); }
+  return PLAN;
+}
+function roomW(key) {
+  const p = getPlan();
+  return DEVICES.filter(d => d.room === key).reduce((s, d) => s + (p.get(d) ? d.w : 0), 0);
+}
+function roomOn(key) { return roomW(key) > 0; }
+function roomLightOn(key) {
+  for (const d of DEVICES) {
+    if (d.room === key && /^lampu/i.test(d.n)) {
+      const s = d.ha ? devStateOf(d.ha) : null;
+      if (s != null) return s;
+    }
+  }
   const p = curPower() ?? 0;
   const ha = haOnFor(key);
-  return ha != null ? ha : p >= ROOM_KEYS[key].tier;
+  return ha != null ? ha : p >= (ROOM_KEYS[key]?.tier ?? 0);
 }
 function renderRooms() {
-  let host = $("#roomCard");
+  let host = $("#roomList");
   if (!host) {
     host = document.createElement("div");
-    host.innerHTML = `<div class="card" style="margin-top:12px"><h3 style="margin:0 0 4px">Status Ruangan</h3>` +
-      `<div style="font-size:12px;color:var(--mut)">beacon di scene 3D mengikuti tabel ini</div><div id="roomCard"></div></div>`;
+    host.innerHTML = `<div class="card" style="margin-top:12px"><h3 style="margin:0 0 4px">Status Ruangan &amp; Beban</h3>` +
+      `<div style="font-size:12px;color:var(--mut)">HA = status nyata · est = alokasi dari daya terukur · beacon di scene 3D mengikuti tabel ini</div>` +
+      `<div id="roomList"></div></div>`;
     $("#tab-twin").appendChild(host);
-    host = host.querySelector("#roomCard");
-    host.id = "roomList";
+    host = host.querySelector("#roomList");
   }
-  host.innerHTML = Object.entries(ROOM_KEYS).map(([k, r]) => {
-    const on = roomOn(k);
-    return `<div class="roomrow"><span class="dot" style="background:${on ? "var(--ok)" : "#9aa39e"}"></span>` +
-      `<span class="nm">${r.n}</span><span class="dm">${(() => { const mm = haMatchedFor(k); return mm.length ? esc(mm[0].name).slice(0,22) : "est. " + r.tier + " W"; })()}</span>` +
-      `<span class="pill ${on ? "on" : "off"}">${on ? "NYALA" : "MATI"}</span></div>`;
-  }).join("");
+  const plan = getPlan();
+  const order = ["teras","rt","km1","kamar1","dapur","kamar2"];
+  host.innerHTML = order.map(key => {
+    const info = ROOM_KEYS[key];
+    const devs = DEVICES.filter(d => d.room === key);
+    const w = devs.reduce((s, d) => s + (plan.get(d) ? d.w : 0), 0);
+    const rows = devs.map(d => {
+      const on = !!plan.get(d);
+      return `<div class="drow"><span>${d.n}</span><span class="dm">${d.ha ? "HA" : "est"}</span>` +
+        `<span class="dm mono">${d.w ? d.w + " W" : "—"}</span>` +
+        `<span class="pill ${on ? "on" : "off"}" style="margin-left:auto">${on ? "ON" : "OFF"}</span></div>`;
+    }).join("");
+    return `<div class="roomrow"><span class="dot" style="background:${w > 0 ? "var(--ok)" : "#9aa39e"}"></span>` +
+      `<span class="nm">${info.n}</span><span class="dm mono">${fmt(w)} W</span>` +
+      `<span class="pill ${w > 0 ? "on" : "off"}">${w > 0 ? "NYALA" : "MATI"}</span></div>` + rows;
+  }).join("") +
+  `<div class="roomrow" style="border-bottom:none;margin-top:4px"><span class="dot" style="background:#2563eb"></span>` +
+  `<span class="nm"><strong>Total estimasi</strong></span>` +
+  `<span class="dm mono">${fmt(DEVICES.reduce((s, d) => s + (plan.get(d) ? d.w : 0), 0))} W</span>` +
+  `<span class="pill off">live ${fmt(curPower())} W</span></div>`;
 }
 renderRooms();
 
@@ -823,7 +901,7 @@ function renderCtrl() { renderHA(); }
 
 /* ==================== PANDUAN ==================== */
 const TOUR = [
-  { t:"Baca scene 3D", b:"Geser untuk memutar, scroll untuk zoom, klik lantai ruangan untuk info.\n\nRumah adalah cutaway sesuai skema asli 6×10 m: kolom kiri teras → ruang tamu → dapur (pintu langsung tembus), kolom kanan carport → kamar 1 (3×2,5) → KM 1 (3×1) → kamar 2 (3×3,5), plus KM 2 (1,5×0,5) di sudut dapur.", look:"Titik biru bergerak = aliran energi dari meter PLN. Kecepatannya mengikuti beban rumah saat itu." },
+  { t:"Baca scene 3D", b:"Geser untuk memutar, scroll untuk zoom, klik lantai ruangan untuk info.\n\nRumah adalah cutaway sesuai skema asli 6×10 m: kolom kiri teras → ruang tamu → dapur (pintu langsung tembus), kolom kanan carport → kamar 1 (3×2,5) → KM 1 (3×1) → kamar 2 (3×3,5), plus KM 2 (1,5×0,5) di sudut dapur.", look:"Titik biru bergerak = aliran energi dari meter PLN. Dua teknisi mini masuk lewat pintu dan memeriksa tiap ruangan — gelembung di atas kepala mereka menunjukkan perkiraan pemakaian." },
   { t:"Mode dinding & atap", b:"Tombol 🧱 POTONGAN/PENUH mengubah tinggi dinding — mode potongan membuat semua ruangan terlihat dari atas.\n\nTombol 🏠 ATAP menampilkan atap datar transparan.", look:"Pada mode PENUH, bukaan pintu depan tetap terlihat — satu-satunya jalan masuk, tepat menghadap ruang tamu." },
   { t:"Beacon & status ruangan", b:"Bola di atas tiap ruangan adalah beacon: hijau = lampu ruangan NYALA (dari Home Assistant), abu = mati.\n\nTanpa token HA, status diestimasi dari ambang daya.", look:"Tabel Status Ruangan di bawah scene harus cocok dengan beacon." },
   { t:"Timeline putar ulang", b:"Kartu 'Putar Ulang 24 Jam' menampilkan riwayat daya 24 jam terakhir dari PostgreSQL.\n\nGeser slider atau klik tanda ● untuk melompat ke saat kejadian.", look:"Tanda biru = tegangan menyimpang, oranye = lonjakan beban. Saat replay, seluruh tampilan mengikuti waktu itu." },
@@ -875,7 +953,13 @@ const ROOMS = [
 ];
 const CX = 3, CZ = 5, T = 0.15;
 const mount = $("#mount");
-const renderer = new THREE.WebGLRenderer({ antialias:true });
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ antialias:true });
+} catch (e) {
+  mount.innerHTML = `<div style="display:flex;height:100%;align-items:center;justify-content:center;padding:20px;text-align:center;font-size:14px;color:#55605a">⚠️ WebGL tidak tersedia sehingga scene 3D tidak bisa dirender.<br>Coba browser lain atau aktifkan hardware acceleration.<br><span class="mono" style="font-size:11px">${esc(String(e.message || e))}</span></div>`;
+  throw e;
+}
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -1002,17 +1086,15 @@ for (const [key, ax, p, a1, a2] of WINS) {
   }
 }
 const roomLights = {};
-for (const key of ["rt","dapur","kamar1","kamar2"]) {
+for (const key of ["teras","rt","km1","kamar1","dapur","kamar2"]) {
   const r = ROOMS.find(v => v.id === key);
   const pl = new THREE.PointLight(0xffe9a8, 0, 7, 2);
   pl.position.set((r.x1 + r.x2)/2 - CX, 2.4, (r.z1 + r.z2)/2 - CZ);
   scene.add(pl); roomLights[key] = pl;
 }
 function applyWindows() {
-  const w = curPower() ?? 0;
   for (const key of Object.keys(winMats)) {
-    const ha = haOnFor(key);
-    const on = ha != null ? ha : w >= ROOM_KEYS[key].tier;
+    const on = roomLightOn(key);
     winMats[key].emissiveIntensity = on ? 1.4 : 0;
     winMats[key].color.set(on ? 0xffe9a8 : 0x27354f);
     roomLights[key].intensity = on ? 14 : 0;
@@ -1021,7 +1103,7 @@ function applyWindows() {
 
 // beacon ruangan
 const beacons = {};
-for (const key of ["rt","dapur","kamar1","kamar2"]) {
+for (const key of ["teras","rt","km1","kamar1","dapur","kamar2"]) {
   const r = ROOMS.find(v => v.id === key);
   const b = new THREE.Mesh(new THREE.SphereGeometry(0.13, 16, 12), new THREE.MeshBasicMaterial({ color:0x9aa39e }));
   b.position.set((r.x1 + r.x2)/2 - CX, 2.1, (r.z1 + r.z2)/2 - CZ);
@@ -1093,7 +1175,7 @@ lblEye.position.set(1.5 - CX, 0.5, 6.25 - CZ); lblEye.scale.multiplyScalar(0.85)
 const flows = [];
 {
   const meterPos = new THREE.Vector3(1.5 - CX, 0.14, 3 - CZ);
-  for (const key of Object.keys(ROOM_KEYS)) {
+  for (const key of ["teras","rt","km1","kamar1","dapur","kamar2"]) {
     const r = ROOMS.find(v => v.id === key);
     const to = new THREE.Vector3((r.x1 + r.x2)/2 - CX, 0.14, (r.z1 + r.z2)/2 - CZ);
     const line = new THREE.Line(
@@ -1122,6 +1204,70 @@ function applyFlows(dt) {
       d.position.lerpVectors(f.a, f.b, t);
     });
   }
+}
+
+// ==================== TEKNISI MINI (jalan keliling memeriksa pemakaian) ====================
+const ACT_NAMES = { meter:"Meter PLN", teras:"Teras", rt:"Ruang Tamu", km1:"KM 1", kamar1:"Kamar 1", dapur:"Dapur", kamar2:"Kamar 2" };
+function makePerson(color) {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.22, 4, 8), new THREE.MeshStandardMaterial({ color, roughness:0.6 }));
+  body.position.y = 0.38; body.castShadow = true;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.085, 12, 10), new THREE.MeshStandardMaterial({ color:0xe8b98a, roughness:0.7 }));
+  head.position.y = 0.64;
+  const legMat = new THREE.MeshStandardMaterial({ color:0x1a2748, roughness:0.8 });
+  const legL = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.22, 0.05), legMat); legL.position.set(0.045, 0.11, 0);
+  const legR = legL.clone(); legR.position.x = -0.045;
+  g.add(body, head, legL, legR);
+  scene.add(g);
+  return { g, legL, legR, bubble:null, st:{ i:0, wait:0 } };
+}
+// rute melewati bukaan pintu (selaras dgn WALLS): pintu depan x1.1-1.9,
+// dapur x1.1-1.9 @z6.5, kamar1 z3.6-4.4, KM1 z5.7-6.3, kamar2 z7.6-8.4 (x=3)
+const ROUTE_A = [
+  { p:[4.5,1.0] }, { p:[2.4,1.0] }, { p:[1.5,1.4], act:"teras" }, { p:[1.5,2.6] }, { p:[1.5,3.5] },
+  { p:[1.5,4.7], act:"rt" }, { p:[1.5,6.0] }, { p:[1.5,7.0] }, { p:[1.5,8.3], act:"dapur" },
+  { p:[2.7,8.0] }, { p:[4.5,8.3], act:"kamar2" }, { p:[2.7,8.0] }, { p:[1.5,8.0] },
+  { p:[1.5,6.0] }, { p:[2.7,6.0] }, { p:[4.5,6.0], act:"km1" }, { p:[2.7,6.0] },
+  { p:[2.7,4.0] }, { p:[4.5,4.3], act:"kamar1" }, { p:[2.7,4.0] },
+  { p:[1.5,4.7] }, { p:[1.5,2.6] }, { p:[1.5,1.0] }, { p:[2.0,0.4] },
+];
+const ROUTE_B = [ { p:[2.3,2.4] }, { p:[1.2,1.4] }, { p:[2.3,0.8], act:"meter" } ];
+const personA = makePerson(0x0e6b6a), personB = makePerson(0xf2b705);
+personA.g.position.set(4.5 - CX, 0, 1.0 - CZ);
+personB.g.position.set(2.3 - CX, 0, 2.4 - CZ);
+function actText(act) {
+  if (act === "meter") return `Meter PLN: ${fmt(curPower())} W`;
+  return `${ACT_NAMES[act]}: ${fmt(roomW(act))} W`;
+}
+function updatePerson(P, route, dt, time) {
+  const st = P.st;
+  if (st.wait > 0) {
+    st.wait -= dt;
+    if (st.wait <= 0 && P.bubble) { P.g.remove(P.bubble); P.bubble = null; }
+  } else {
+    const tgt = route[st.i].p;
+    const dx = tgt[0] - CX - P.g.position.x, dz = tgt[1] - CZ - P.g.position.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist < 0.05) {
+      const act = route[st.i].act;
+      if (act) {
+        st.wait = 2.6;
+        if (P.bubble) P.g.remove(P.bubble);
+        P.bubble = makeLabel(actText(act), "#dfe6ff", 12);
+        P.bubble.position.set(0, 1.05, 0);
+        P.g.add(P.bubble);
+      }
+      st.i = (st.i + 1) % route.length;
+    } else {
+      const step = Math.min(0.9 * dt, dist);
+      P.g.position.x += dx / dist * step;
+      P.g.position.z += dz / dist * step;
+      P.g.rotation.y = Math.atan2(dx, dz);
+      const sw = Math.sin(time * 9) * 0.35;
+      P.legL.rotation.x = sw; P.legR.rotation.x = -sw;
+    }
+  }
+  if (st.wait <= 0) { P.legL.rotation.x *= 0.9; P.legR.rotation.x *= 0.9; }
 }
 
 // langit WIB
@@ -1163,12 +1309,16 @@ new ResizeObserver(resize).observe(mount); resize();
 
 applyWalls(); applyWindows(); applyBeacons();
 setInterval(() => { applyWindows(); applyBeacons(); renderRooms(); }, 2500);
+let lastT = 0;
 renderer.setAnimationLoop((tms) => {
-  const dt = Math.min(0.1, 16.7 / 1000);
+  const tSec = tms / 1000;
+  const dt = Math.min(0.1, (tSec - lastT) || 0.0167); lastT = tSec;
   controls.update();
   applyFlows(dt);
+  updatePerson(personA, ROUTE_A, dt, tSec);
+  updatePerson(personB, ROUTE_B, dt, tSec);
   // LED meter berkedip ∝ daya
-  meterLed.material.color.setHex((performance.now()/1000 * (0.5 + (curPower() ?? 0)/600)) % 1 < 0.5 ? 0xdc2626 : 0x5a1a1a);
+  meterLed.material.color.setHex((tSec * (0.5 + (curPower() ?? 0) / 600)) % 1 < 0.5 ? 0xdc2626 : 0x5a1a1a);
   renderer.render(scene, camera);
 });
 
