@@ -170,14 +170,11 @@ dl.gloss dd{color:#33403a}
       <div class="t2">Rumah 6×10 m · Schneider PM5350 · <span class="mono" id="hMqtt">MQTT …</span></div>
     </div>
   </div>
-  <nav class="tabs" aria-label="Bagian">
-    <button data-tab="twin"   aria-current="page">🏠 TWIN</button>
-    <button data-tab="help">❓ PANDUAN</button>
-  </nav>
   <div class="hchips">
     <div class="chip mono" id="hClock">--:--:--</div>
     <div class="chip" id="hPln">PLN — W</div>
     <div class="chip" id="hTok">Token — kWh</div>
+    <button id="btnHelp" title="Panduan & glosarium" style="min-height:38px;padding:0 14px;border-radius:8px;border:none;background:#2b3237;color:#f2f4f2;font-weight:600;font-size:13px;cursor:pointer">❓ BANTUAN</button>
   </div>
 </header>
 
@@ -338,9 +335,14 @@ dl.gloss dd{color:#33403a}
 
 
 
-<!-- ================= TAB PANDUAN ================= -->
-<section id="tab-help" class="main" hidden>
-  <div class="card" style="max-width:760px">
+<!-- ================= MODAL BANTUAN (tersembunyi — klik ❓ BANTUAN) ================= -->
+<div id="helpModal" style="position:fixed;inset:0;z-index:1000;background:rgba(20,25,28,.55);display:none;align-items:flex-start;justify-content:center;padding:5vh 16px;overflow-y:auto">
+  <div style="background:#fff;border-radius:14px;max-width:680px;width:100%;padding:18px 20px;box-shadow:0 24px 60px -20px rgba(0,0,0,.5);display:flex;flex-direction:column;gap:14px">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+      <h2 style="margin:0;font-size:18px">❓ Panduan &amp; Glosarium</h2>
+      <button id="btnHelpClose" title="Tutup" style="min-width:36px;min-height:36px;border-radius:8px;border:none;background:#eceeec;color:#33403a;font-size:16px;font-weight:700;cursor:pointer">✕</button>
+    </div>
+    <div class="card" style="min-width:0">
     <h2 style="font-size:19px">Panduan</h2>
     <div class="gdots" id="gDots" style="margin-top:12px"></div>
     <div style="font-size:12px;color:var(--mut);margin-top:10px">Langkah <span id="gNum">1 / 8</span></div>
@@ -352,12 +354,13 @@ dl.gloss dd{color:#33403a}
       <button class="b1" id="gNext" style="min-height:44px;padding:0 16px;border-radius:8px;border:none">LANJUT →</button>
     </div>
   </div>
-  <div class="card" style="max-width:760px">
+    <div class="card" style="min-width:0">
     <h3 style="margin:0 0 8px">Glosarium</h3>
     <dl class="gloss" id="gloss"></dl>
     <div class="note">Digital twin ini hanya menampilkan data nyata dari meter — tidak ada nilai fiktif. Sumber: PM5350 (Modbus RTU) → Mosquitto → PostgreSQL → server twin.</div>
   </div>
-</section>
+  </div>
+</div>
 
 </div><!-- /wrap -->
 </div><!-- /root -->
@@ -514,16 +517,12 @@ setInterval(pullHist, 300000);
 setInterval(pullHourly, 600000);
 setInterval(pullHA, 5000);
 
-/* ==================== TABS ==================== */
-document.querySelector(".tabs").addEventListener("click", e => {
-  const b = e.target.closest("button[data-tab]"); if (!b) return;
-  S.tab = b.dataset.tab;
-  document.querySelectorAll(".tabs button").forEach(x => {
-    if (x === b) x.setAttribute("aria-current", "page"); else x.removeAttribute("aria-current");
-  });
-  for (const t of ["twin","help"]) $("#tab-" + t).hidden = t !== S.tab;
-  if (S.tab === "ctrl") renderCtrl();
-});
+/* ==================== BANTUAN (modal) ==================== */
+const helpModal = $("#helpModal");
+$("#btnHelp").onclick = () => { helpModal.style.display = "flex"; };
+$("#btnHelpClose").onclick = () => { helpModal.style.display = "none"; };
+helpModal.addEventListener("click", (e) => { if (e.target === helpModal) helpModal.style.display = "none"; });
+window.addEventListener("keydown", (e) => { if (e.key === "Escape") helpModal.style.display = "none"; });
 $("#btnLive").onclick = () => {
   S.playing = !S.playing;
   $("#btnLive").textContent = S.playing ? "⏸ JEDA LIVE" : "▶ LANJUTKAN LIVE";
