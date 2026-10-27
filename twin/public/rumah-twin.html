@@ -65,7 +65,7 @@ button:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
 h2{font-size:15px}h3{font-size:15px}
 /* ---- 3D view ---- */
 .view-wrap{position:relative}
-.dt-view{height:min(80vh,920px);border-radius:14px;overflow:hidden;border:1px solid var(--line);background:#cfe0ee;box-shadow:0 10px 30px -18px rgba(29,35,39,.45)}
+.dt-view{height:clamp(620px, 88vh, 1100px);border-radius:14px;overflow:hidden;border:1px solid var(--line);background:#cfe0ee;box-shadow:0 10px 30px -18px rgba(29,35,39,.45)}
 .dt-view canvas{display:block}
 .ovl-tl{position:absolute;left:12px;top:12px;z-index:3;display:flex;flex-direction:column;align-items:flex-start;gap:6px}
 .ovl-tr{position:absolute;right:12px;top:12px;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:62%}
@@ -144,7 +144,7 @@ dl.gloss{display:grid;grid-template-columns:minmax(90px,max-content) 1fr;gap:6px
 dl.gloss dt{font-weight:700;font-family:"IBM Plex Mono",monospace}
 dl.gloss dd{color:#33403a}
 @media (max-width:760px){
-  .dt-view{height:62vh}
+  .dt-view{height:70vh}
   .wrap{padding:10px}
   .hdr,.bar{padding-left:12px;padding-right:12px}
 }
@@ -998,9 +998,9 @@ const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true; controls.maxPolarAngle = Math.PI * 0.49;
 controls.minDistance = 3; controls.maxDistance = 45; controls.target.set(0, 0.5, 0);
 const VIEWS = {
-  depan: { p:[1.5, 3.4, 13.5], t:[0, 1, -1] },
-  iso:   { p:[9.5, 10, 12],    t:[0, 0.5, 0] },
-  atas:  { p:[0, 17, 0.01],    t:[0, 0, 0] },
+  depan: { p:[0, 3.2, -13.5], t:[0, 1, 1] },
+  iso:   { p:[8.5, 10, -11],  t:[0, 0.5, 0] },
+  atas:  { p:[0, 17, 0.01],   t:[0, 0, 0] },
 };
 function setView(k) {
   const v = VIEWS[k]; if (!v) return;
@@ -1008,6 +1008,15 @@ function setView(k) {
 }
 setView("iso");
 document.querySelectorAll("[data-view]").forEach(b => b.onclick = () => setView(b.dataset.view));
+{
+  const bl = $("#btnLegend"), lg = $("#legend");
+  bl.onclick = () => {
+    const off = lg.style.display === "none";
+    lg.style.display = off ? "flex" : "none";
+    bl.textContent = off ? "SEMBUNYIKAN LEGENDA" : "TAMPILKAN LEGENDA";
+    bl.setAttribute("aria-expanded", String(off));
+  };
+}
 
 const hemi = new THREE.HemisphereLight(0xbfd4ff, 0x1a2035, 0.9); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff2d8, 1.6);
