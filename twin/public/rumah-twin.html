@@ -1,0 +1,1162 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>House Power Twin — PM5350</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<style>
+:root{--ink:#1d2327;--paper:#eef0ee;--card:#fff;--line:#d5dad6;--teal:#0e6b6a;--teal-d:#094948;
+  --yel:#f2b705;--mut:#55605a;--mut2:#6a746f;--ok:#16a34a;--err:#dc2626;--warn:#b45309}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--paper);color:var(--ink);font-family:"IBM Plex Sans",system-ui,sans-serif}
+button{font-family:inherit;cursor:pointer}
+button:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.mono{font-family:"IBM Plex Mono",monospace}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
+.root{min-height:100vh;display:flex;flex-direction:column;padding-bottom:0}
+/* ---- header ---- */
+.hdr{display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px;padding:12px 20px;background:var(--ink);color:#f2f4f2}
+.brand{display:flex;align-items:center;gap:12px;flex:1 1 260px;min-width:0}
+.brand .t1{font-weight:700;font-size:16px}
+.brand .t2{font-size:12px;color:#aab3ae}
+.tabs{display:flex;gap:4px}
+.tabs button{min-height:44px;padding:0 10px;border-radius:8px;border:none;display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600}
+.tabs button[aria-current="page"]{background:#f2f4f2;color:var(--ink)}
+.tabs button:not([aria-current="page"]){background:transparent;color:#c8d0cb}
+.hchips{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{font-size:13px;font-weight:600;padding:7px 10px;border-radius:6px;background:#2b3237}
+.chip.ok{background:#dcfce7;color:#14532d}
+.chip.err{background:#fee2e2;color:#7f1d1d}
+.chip.wrn{background:#fef3c7;color:#78350f}
+/* ---- control bar ---- */
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 20px;background:#f7f8f7;border-bottom:1px solid var(--line)}
+.bar .b1{min-height:44px;min-width:96px;padding:0 16px;border-radius:8px;border:none;background:var(--teal);color:#fff;font-weight:600;font-size:14px}
+.bar .b1.paused{background:var(--warn)}
+.bar .b2{min-height:44px;padding:0 14px;border-radius:8px;border:1.5px solid var(--ink);background:#fff;color:var(--ink);font-weight:600;font-size:14px}
+.bar .ghost{min-height:44px;padding:0 14px;border-radius:8px;border:none;background:transparent;color:#33403a;font-size:14px;font-weight:600}
+/* ---- layout ---- */
+.wrap{display:flex;flex-wrap:wrap;gap:12px;padding:12px 20px;align-items:flex-start}
+.main{flex:999 1 560px;min-width:0;display:flex;flex-direction:column;gap:12px}
+.aside{flex:1 1 330px;min-width:0;display:flex;flex-direction:column;gap:12px}
+h2{font-size:15px}h3{font-size:15px}
+/* ---- 3D view ---- */
+.view-wrap{position:relative}
+.dt-view{height:min(62vh,640px);border-radius:12px;overflow:hidden;border:1px solid var(--line);background:#cfe0ee}
+.dt-view canvas{display:block}
+.ovl-tl{position:absolute;left:12px;top:12px;z-index:3;display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+.ovl-tr{position:absolute;right:12px;top:12px;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:62%}
+.ovl-btn{min-height:36px;padding:0 12px;border-radius:999px;border:none;background:#1d2327e6;color:#f2f4f2;font-size:12px;font-weight:600}
+.ovl-btn2{min-height:40px;padding:0 12px;border-radius:8px;border:none;background:#1d2327e6;color:#f2f4f2;font-weight:600;font-size:13px}
+.legend{background:#ffffffee;border-radius:10px;padding:10px 12px;font-size:12px;color:var(--ink);box-shadow:0 4px 14px rgba(0,0,0,.12);display:flex;flex-direction:column;gap:10px;width:250px;max-width:100%}
+.legend .lt{font-weight:700;margin-bottom:4px}
+.lrow{display:flex;align-items:center;gap:8px;padding:2px 0}
+.sw{width:12px;height:12px;border-radius:50%;flex:none}
+.ovl-bl{position:absolute;left:12px;bottom:12px;right:12px;display:flex;justify-content:space-between;align-items:flex-end;gap:8px;flex-wrap:wrap;pointer-events:none}
+.story{font-size:13px;padding:8px 12px;border-radius:8px;background:#1d2327e6;color:#f2f4f2;max-width:560px}
+.draghint{font-size:12px;padding:6px 10px;border-radius:8px;background:#ffffffe6;color:var(--mut)}
+/* ---- KPI ---- */
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px}
+.kpi .lb{font-size:12px;color:var(--mut)}
+.kpi .row{display:flex;align-items:flex-end;justify-content:space-between;gap:8px;margin-top:4px}
+.kpi .v{font-family:"IBM Plex Mono",monospace;font-size:19px;font-weight:600}
+.kpi .sub{font-size:11px;color:var(--mut2);margin-top:2px}
+/* ---- timeline ---- */
+.tl-mark{position:absolute;top:0;transform:translateX(-50%);width:18px;height:16px;border:none;background:none;padding:0}
+.tl-mark span{display:block;margin:0 auto;width:8px;height:8px;border-radius:50%}
+input[type=range]{width:100%;height:30px;accent-color:var(--teal);cursor:pointer}
+.tl-times{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 8px;font-family:"IBM Plex Mono",monospace;font-size:11px;color:var(--mut2)}
+.tl-now{color:var(--teal);font-weight:600}
+.tip{position:absolute;z-index:30;background:var(--ink);color:#f2f4f2;border-radius:9px;padding:9px 11px;font-size:12px;line-height:1.45;box-shadow:0 8px 22px rgba(0,0,0,.25);width:250px}
+/* ---- lists & logs ---- */
+.logrow{display:grid;grid-template-columns:auto auto minmax(0,1fr);column-gap:8px;align-items:start;width:100%;font-size:13px;text-align:left;background:none;border:none;border-bottom:1px solid #f0f2f0;padding:7px 4px;color:var(--ink)}
+.dot{width:9px;height:9px;border-radius:50%;display:inline-block;flex:none}
+.scroll-y{overflow-y:auto}
+.scroll-y::-webkit-scrollbar{width:6px}.scroll-y::-webkit-scrollbar-thumb{background:#c5cbc7;border-radius:3px}
+.pill{font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px}
+.pill.on{background:#dcfce7;color:#14532d}
+.pill.off{background:#e3e7e4;color:var(--mut)}
+.roomrow{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid #f0f2f0;font-size:13px}
+.roomrow .nm{flex:1;min-width:0}
+.roomrow .dm{color:var(--mut2);font-size:11px;font-family:"IBM Plex Mono",monospace}
+.srcrow{display:flex;justify-content:space-between;gap:10px;padding:5px 0;font-size:12.5px;border-bottom:1px solid #f0f2f0}
+.srcrow:last-child{border-bottom:none}
+.srcrow .k{color:var(--mut)}
+.srcrow .v{font-family:"IBM Plex Mono",monospace;font-weight:600}
+/* ---- charts ---- */
+.chcard{font-size:12px;color:var(--mut);font-weight:600;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:12px;text-align:left}
+.chcard.sel{border-color:var(--teal);box-shadow:0 0 0 1px var(--teal)}
+.chcard .v{font-family:"IBM Plex Mono",monospace;font-size:16px;font-weight:600;color:var(--ink);margin-top:4px}
+.seg{display:flex;gap:2px;background:#e3e7e4;padding:3px;border-radius:9px}
+.seg button{min-height:34px;padding:0 12px;border-radius:7px;border:none;background:transparent;font-size:12.5px;font-weight:600;color:var(--mut)}
+.seg button[aria-pressed="true"]{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.heat{display:grid;grid-template-columns:64px repeat(24,minmax(0,1fr));gap:3px;font-size:10px;margin-top:10px}
+.heat .hc{aspect-ratio:1;border-radius:3px;display:flex;align-items:center;justify-content:center;color:#fff;font-family:"IBM Plex Mono",monospace;font-size:9px;min-height:16px}
+.heat .hl{align-self:center;color:#33403a;font-size:11px}
+/* ---- kendali ---- */
+.devrow{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid #f0f2f0}
+.devrow .nm{flex:1;min-width:0}
+.devrow .nm .d{font-size:11px;color:var(--mut2)}
+.tgl{min-height:40px;min-width:76px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:#fff;font-size:13px;font-weight:700}
+.tgl.on{border-color:var(--teal);background:var(--teal);color:#fff}
+.fld{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.fld label{font-size:12px;font-weight:600;color:var(--mut)}
+.fld input{min-height:44px;border:1px solid var(--line);border-radius:8px;padding:0 12px;font-family:"IBM Plex Mono",monospace;font-size:14px}
+.fld .btns{display:flex;gap:8px}
+.fld .btns button{flex:1;min-height:44px;border-radius:8px;border:none;background:var(--teal);color:#fff;font-weight:700;font-size:14px}
+.note{font-size:12px;color:var(--mut2);line-height:1.5;margin-top:8px}
+.msg{border-radius:10px;padding:10px 14px;font-size:13px;margin-top:10px}
+.msg.ok{background:#f0fdf4;border:1px solid #bbf7d0;color:#14532d}
+.msg.err{background:#fef2f2;border:1px solid #f5c2bd;color:#7f1d1d}
+/* ---- panduan ---- */
+.gdots{display:flex;gap:4px}
+.gdots span{width:8px;height:8px;border-radius:50%;background:#e3e7e4}
+.gdots span.on{background:var(--teal)}
+.look{margin-top:12px;background:#f1f8f7;border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.5}
+dl.gloss{display:grid;grid-template-columns:minmax(90px,max-content) 1fr;gap:6px 14px;font-size:13px;line-height:1.5}
+dl.gloss dt{font-weight:700;font-family:"IBM Plex Mono",monospace}
+dl.gloss dd{color:#33403a}
+@media (max-width:760px){
+  .dt-view{height:52vh}
+  .wrap{padding:10px}
+  .hdr,.bar{padding-left:12px;padding-right:12px}
+}
+</style>
+<script type="importmap">
+{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+}}
+</script>
+</head>
+<body>
+<div class="root">
+
+<!-- ================= HEADER ================= -->
+<header class="hdr">
+  <div class="brand">
+    <svg width="32" height="32" viewBox="0 0 34 34" fill="none" stroke="#f2b705" stroke-width="2" aria-hidden="true">
+      <path d="M4 16 17 4l13 12"/><path d="M8 14v14h18V14"/><path d="M19 15l-5 8h5l-3 7"/>
+    </svg>
+    <div style="min-width:0">
+      <div class="t1">House Power Twin</div>
+      <div class="t2">Rumah 6×10 m · Schneider PM5350 · <span class="mono" id="hMqtt">MQTT …</span></div>
+    </div>
+  </div>
+  <nav class="tabs" aria-label="Bagian">
+    <button data-tab="twin"   aria-current="page">🏠 TWIN</button>
+    <button data-tab="sensor">📈 SENSOR</button>
+    <button data-tab="ctrl">🎚 KENDALI</button>
+    <button data-tab="help">❓ PANDUAN</button>
+  </nav>
+  <div class="hchips">
+    <div class="chip mono" id="hClock">--:--:--</div>
+    <div class="chip" id="hPln">PLN — W</div>
+    <div class="chip" id="hTok">Token — kWh</div>
+  </div>
+</header>
+
+<!-- ================= CONTROL BAR ================= -->
+<div class="bar">
+  <button class="b1" id="btnLive">⏸ JEDA LIVE</button>
+  <div class="chip mono" id="hMode" style="background:#2b3237;color:#f2f4f2">SUMBER: LIVE</div>
+  <button class="b2" id="btnBack" hidden>⟲ KEMBALI KE LIVE</button>
+  <button class="ghost" id="btnFull">⛶ LAYAR PENUH</button>
+  <span style="flex:1"></span>
+  <span style="font-size:12px;color:var(--mut)" id="hAge">data: —</span>
+</div>
+
+<div class="wrap">
+
+<!-- ================= TAB TWIN ================= -->
+<section id="tab-twin" class="main">
+  <div class="view-wrap">
+    <div class="dt-view" id="mount"></div>
+    <div class="ovl-tl">
+      <button class="ovl-btn" id="btnLegend" aria-expanded="true">SEMBUNYIKAN LEGENDA</button>
+      <div class="legend" id="legend">
+        <div>
+          <div class="lt">ALIRAN ENERGI</div>
+          <div class="lrow"><span class="sw" style="background:#2563eb"></span>Titik bergerak = aliran dari meter PLN (kecepatan ∝ daya)</div>
+          <div class="lrow"><span class="sw" style="background:var(--ok)"></span>Cincin ruangan = ruangan aktif (lampu nyala)</div>
+        </div>
+        <div>
+          <div class="lt">BEACON RUANGAN</div>
+          <div class="lrow"><span class="sw" style="background:var(--ok)"></span>Hijau — lampu ruangan NYALA</div>
+          <div class="lrow"><span class="sw" style="background:#9aa39e"></span>Abu — mati / tanpa data HA</div>
+        </div>
+        <div style="color:var(--mut)">Klik lantai ruangan untuk info. Mode dinding POTONGAN melihat isi rumah.</div>
+      </div>
+    </div>
+    <div class="ovl-tr">
+      <button class="ovl-btn2" id="btnWalls">🧱 POTONGAN</button>
+      <button class="ovl-btn2" id="btnRoof">🏠 ATAP: MATI</button>
+      <button class="ovl-btn2" data-view="depan">DEPAN</button>
+      <button class="ovl-btn2" data-view="iso">ISO</button>
+      <button class="ovl-btn2" data-view="atas">ATAS</button>
+    </div>
+    <div class="ovl-bl">
+      <div class="story" id="story">Menyambungkan data…</div>
+      <div class="draghint">Geser untuk memutar · scroll untuk zoom · ketuk ruangan</div>
+    </div>
+  </div>
+
+  <!-- timeline -->
+  <div class="card">
+    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px">
+      <h2 style="margin:0">Putar Ulang 24 Jam</h2>
+      <span class="pill off" id="tlBadge">LIVE</span>
+    </div>
+    <div style="position:relative;height:16px;margin:14px 10px 0">
+      <div style="position:absolute;left:0;right:0;top:5px;height:6px;border-radius:3px;background:#eceeec"></div>
+      <div id="tlFill" style="position:absolute;left:0;top:5px;height:6px;border-radius:3px;background:var(--teal);width:0"></div>
+      <div id="tlMarks" style="position:absolute;inset:0"></div>
+    </div>
+    <input type="range" id="tlRange" min="0" max="0" step="1" value="0" aria-label="Geser waktu">
+    <div class="tl-times"><span id="tlT0">—</span><span class="tl-now" id="tlTNow">LIVE</span><span id="tlT1">—</span></div>
+    <div style="font-size:11px;color:var(--mut2);margin-top:6px;line-height:1.45">
+      Geser untuk menelusuri 24 jam terakhir — nilai KPI, glow rumah, dan storyline mengikuti waktu yang dipilih.
+      Tanda ● = kejadian (sag/swell tegangan, lonjakan beban).
+    </div>
+  </div>
+
+  <!-- KPI -->
+  <div class="kpis" id="kpis"></div>
+
+  <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start">
+    <div class="card" style="flex:999 1 420px;min-width:0">
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px">
+        <h2 style="margin:0">Log Kejadian</h2>
+        <div class="seg" id="logFilters">
+          <button aria-pressed="true" data-f="all">SEMUA</button>
+          <button aria-pressed="false" data-f="warn">PERINGATAN</button>
+        </div>
+      </div>
+      <div class="scroll-y" id="log" style="max-height:260px;margin-top:10px"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= TAB SENSOR ================= -->
+<section id="tab-sensor" class="main" hidden>
+  <div>
+    <h2 style="font-size:20px">Monitoring Sensor</h2>
+    <div style="font-size:13px;color:var(--mut);margin-top:2px">Telemetri nyata dari Schneider PM5350 via Modbus RTU → MQTT → PostgreSQL · agregat 15 menit</div>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px" id="chCards"></div>
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:baseline">
+      <h3 style="margin:0" id="chTitle">Daya Aktif — 24 jam</h3>
+      <span style="font-size:11px;color:var(--mut2)">arahkan kursor ke grafik untuk detail</span>
+    </div>
+    <div style="position:relative;margin-top:10px">
+      <svg id="bigChart" viewBox="0 0 640 228" width="100%" role="img" style="display:block;touch-action:pan-y"></svg>
+      <div class="tip" id="chTip" hidden></div>
+    </div>
+  </div>
+  <div class="card">
+    <h3 style="margin:0">Peta Panas Konsumsi — 7 hari × 24 jam</h3>
+    <div style="font-size:12px;color:var(--mut)">kWh per jam (WIB) · artefak reset meter sudah difilter sisi server</div>
+    <div class="heat" id="heat"></div>
+  </div>
+</section>
+
+<!-- ================= TAB KENDALI ================= -->
+<section id="tab-ctrl" class="main" hidden>
+  <div>
+    <h2 style="font-size:20px">Kendali &amp; Token</h2>
+    <div style="font-size:13px;color:var(--mut);margin-top:2px">Home Assistant REST API · token prabayar via token_manager (penulis tunggal)</div>
+  </div>
+  <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start">
+    <div class="card" style="flex:999 1 420px;min-width:0">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+        <h3 style="margin:0">Perangkat Home Assistant</h3>
+        <span class="chip" id="haChip">HA: …</span>
+      </div>
+      <div id="haList" style="margin-top:8px"></div>
+      <div class="note">Tombol toggle mengirim <span class="mono">/api/services/&lt;domain&gt;/toggle</span> ke HA. Tanpa <span class="mono">HASS_TOKEN</span> di .env, status memakai estimasi daya.</div>
+    </div>
+    <div style="flex:1 1 300px;min-width:0;display:flex;flex-direction:column;gap:12px">
+      <div class="card">
+        <h3 style="margin:0">Token Listrik Prabayar</h3>
+        <div style="display:flex;align-items:baseline;gap:10px;margin-top:8px">
+          <span class="mono" style="font-size:28px;font-weight:600" id="tokBig">—</span>
+          <span style="color:var(--mut);font-size:13px">kWh sisa</span>
+        </div>
+        <div style="font-size:12px;color:var(--mut2)" id="tokSub"></div>
+        <div class="fld">
+          <label for="inTop">Isi token (kWh, &gt; 0)</label>
+          <input id="inTop" type="number" inputmode="decimal" min="1" max="100000" step="1" placeholder="mis. 100">
+          <div class="btns"><button id="btnTop">⚡ ISI TOKEN</button></div>
+        </div>
+        <div class="fld">
+          <label for="inSet">Set saldo (koreksi, boleh minus)</label>
+          <input id="inSet" type="number" inputmode="decimal" step="1" placeholder="mis. 50">
+          <div class="btns"><button id="btnSet" style="background:#33403a">⌨ SET SALDO</button></div>
+        </div>
+        <div id="tokMsg"></div>
+      </div>
+      <div class="card">
+        <h3 style="margin:0">Tarif &amp; Estimasi</h3>
+        <div class="fld">
+          <label for="inTar">Tarif listrik (Rp / kWh)</label>
+          <input id="inTar" type="number" inputmode="decimal" min="100" max="10000" step="0.5">
+        </div>
+        <div class="note" id="estSub"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= TAB PANDUAN ================= -->
+<section id="tab-help" class="main" hidden>
+  <div class="card" style="max-width:760px">
+    <h2 style="font-size:19px">Panduan</h2>
+    <div class="gdots" id="gDots" style="margin-top:12px"></div>
+    <div style="font-size:12px;color:var(--mut);margin-top:10px">Langkah <span id="gNum">1 / 8</span></div>
+    <h3 style="font-size:18px;margin:4px 0 8px" id="gTitle"></h3>
+    <p id="gBody" style="font-size:14px;line-height:1.6;white-space:pre-line"></p>
+    <div class="look" id="gLook" hidden><strong style="color:var(--teal)">Yang perlu diperhatikan</strong><div id="gLookTxt" style="margin-top:2px;white-space:pre-line"></div></div>
+    <div style="display:flex;gap:8px;margin-top:16px;justify-content:space-between;flex-wrap:wrap">
+      <button class="b2" id="gPrev" style="min-height:44px">← KEMBALI</button>
+      <button class="b1" id="gNext" style="min-height:44px;padding:0 16px;border-radius:8px;border:none">LANJUT →</button>
+    </div>
+  </div>
+  <div class="card" style="max-width:760px">
+    <h3 style="margin:0 0 8px">Glosarium</h3>
+    <dl class="gloss" id="gloss"></dl>
+    <div class="note">Digital twin ini hanya menampilkan data nyata dari meter — tidak ada nilai fiktif. Sumber: PM5350 (Modbus RTU) → Mosquitto → PostgreSQL → server twin.</div>
+  </div>
+</section>
+
+</div><!-- /wrap -->
+</div><!-- /root -->
+
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+const holdS = new URLSearchParams(location.search).get("hold");
+if (holdS) await new Promise(r => setTimeout(r, Math.min(+holdS || 0, 30000)));
+
+/* ==================== UTIL ==================== */
+const $ = s => document.querySelector(s);
+const WIB = 7 * 3600e3;
+const fmt = (n, d = 0) => n == null || !isFinite(n) ? "—" : n.toLocaleString("id-ID", { maximumFractionDigits:d, minimumFractionDigits:d });
+const hm  = t => { const d = new Date(t + WIB); return String(d.getUTCHours()).padStart(2,"0") + ":" + String(d.getUTCMinutes()).padStart(2,"0"); };
+const dhm = t => { const d = new Date(t + WIB); return ["Min","Sen","Sel","Rab","Kam","Jum","Sab"][d.getUTCDay()] + " " + hm(t); };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+function spark(arr, w = 64, h = 24, color = "#0e6b6a") {
+  const v = (arr || []).filter(x => x != null && isFinite(x));
+  if (v.length < 2) return "";
+  const mn = Math.min(...v), mx = Math.max(...v), rg = (mx - mn) || 1;
+  const pts = v.map((x, i) => `${(i/(v.length-1)*w).toFixed(1)},${(h-2-(x-mn)/rg*(h-4)).toFixed(1)}`).join(" ");
+  return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="${color}" stroke-width="1.6"/></svg>`;
+}
+
+/* ==================== STATE ==================== */
+const S = {
+  tab:"twin", playing:true,
+  last:null, lastAt:0,
+  summary:null, hist:null, hourly:null,
+  haEntities:null, haOK:null,
+  events:[], logFilter:"all",
+  replay:{ on:false, i:0 },
+  metric:"power", tariff:+(localStorage.getItem("ht.tariff") || 1444.7),
+  prev:null, evGates:{},
+};
+const METRICS = {
+  power:    { label:"Daya Aktif",   unit:"W",   key:"power",    d:0, color:"#0e6b6a" },
+  voltage:  { label:"Tegangan",     unit:"V",   key:"voltage",  d:1, color:"#1d5fa8" },
+  current:  { label:"Arus",         unit:"A",   key:"current",  d:2, color:"#b45309" },
+  frequency:{ label:"Frekuensi",    unit:"Hz",  key:"frequency",d:2, color:"#7c3aed" },
+};
+/* ==================== HEADER / CHIPS ==================== */
+setInterval(() => {
+  const d = new Date(Date.now() + WIB);
+  $("#hClock").textContent = [d.getUTCHours(), d.getUTCMinutes(), d.getUTCSeconds()].map(x => String(x).padStart(2,"0")).join(":");
+}, 1000);
+
+function curPower() {
+  if (S.replay.on && S.hist) { const p = S.hist.series.power; return p[S.replay.i] ?? null; }
+  return S.last?.power ?? null;
+}
+function curVolt() {
+  if (S.replay.on && S.hist) { const v = S.hist.series.voltage; return v[S.replay.i] ?? null; }
+  return S.last?.voltage ?? null;
+}
+function updHeader() {
+  const p = curPower(), age = Date.now() - S.lastAt;
+  const el = $("#hPln");
+  el.textContent = `PLN ${fmt(p)} W`;
+  el.className = "chip " + (age < 60000 || S.replay.on ? "ok" : "err");
+  const bal = S.summary?.token?.balance_kwh;
+  const tk = $("#hTok");
+  tk.textContent = `Token ${fmt(bal, 1)} kWh`;
+  tk.className = "chip " + (bal == null ? "" : bal < 0 ? "wrn" : "ok");
+  $("#hMqtt").textContent = "MQTT " + (S.lastAt && age < 60000 ? "LIVE" : "…");
+  $("#hAge").textContent = "data: " + (age < 60000 ? `${(age/1000).toFixed(0)} s lalu` : S.lastAt ? `${(age/60000).toFixed(0)} mnt lalu` : "menunggu");
+}
+
+/* ==================== SSE LIVE ==================== */
+const ev = new EventSource("/api/live");
+ev.onmessage = (m) => {
+  let msg; try { msg = JSON.parse(m.data); } catch { return; }
+  if (msg.type === "hello" || msg.type === "status") {
+    if (msg.mqtt) updHeader();
+    if (msg.type === "hello" && msg.data) { S.last = msg.data; S.lastAt = Date.now() - (msg.age_ms || 0); }
+    return;
+  }
+  if (msg.type === "ping") return;
+  if (msg.type === "reading" && S.playing) {
+    S.prev = S.last;
+    S.last = msg.data; S.lastAt = Date.now();
+    detectEvents(S.prev, S.last);
+    updHeader(); updStory();
+  }
+};
+
+/* deteksi kejadian (throttle per jenis 90 s) */
+function pushEv(kind, text) {
+  S.events.unshift({ t: Date.now(), kind, text });
+  if (S.events.length > 80) S.events.length = 80;
+  renderLog();
+}
+function gate(key, ms = 90000) {
+  const now = Date.now();
+  if (S.evGates[key] && now - S.evGates[key] < ms) return false;
+  S.evGates[key] = now; return true;
+}
+function detectEvents(a, b) {
+  if (!b) return;
+  const v = b.voltage, f = b.frequency, p = b.power;
+  if (v != null && v < 200 && gate("sag")) pushEv("warn", `Sag tegangan ${fmt(v,1)} V (< 200 V)`);
+  if (v != null && v > 240 && gate("swell")) pushEv("warn", `Swell tegangan ${fmt(v,1)} V (> 240 V)`);
+  if (f != null && (f < 49.4 || f > 50.6) && gate("freq")) pushEv("warn", `Frekuensi keluar batas: ${fmt(f,2)} Hz`);
+  if (a && a.power != null && p != null && p > 500 && p > a.power * 1.8 && gate("spike")) pushEv("warn", `Lonjakan beban ${fmt(a.power)} → ${fmt(p)} W`);
+  if (a && b.energy_kwh != null && a.energy_kwh != null && b.energy_kwh < a.energy_kwh - 1 && gate("reset")) pushEv("err", "Meter reset terdeteksi (energi turun tajam)");
+}
+function renderLog() {
+  const rows = S.events.filter(e => S.logFilter === "all" || e.kind !== "ok");
+  $("#log").innerHTML = rows.length ? rows.map(e =>
+    `<button class="logrow" data-t="${e.t}"><span class="mono" style="font-size:12px;color:var(--mut2);white-space:nowrap;padding-top:1px">${hm(e.t)}</span>` +
+    `<span class="dot" style="background:${e.kind === "err" ? "var(--err)" : e.kind === "warn" ? "#d97706" : "var(--ok)"};margin-top:4px"></span>` +
+    `<span style="line-height:1.4;overflow-wrap:anywhere;text-align:left">${esc(e.text)}</span></button>`).join("")
+    : `<div style="padding:12px 4px;font-size:13px;color:var(--mut2)">Belum ada kejadian${S.logFilter === "warn" ? " peringatan" : ""} sejak halaman dibuka.</div>`;
+}
+$("#log").addEventListener("click", e => { /* baris log tidak perlu aksi */ });
+$("#logFilters").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  S.logFilter = b.dataset.f;
+  $("#logFilters").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b));
+  renderLog();
+});
+pushEv("ok", "Twin dibuka — menunggu pembacaan meter pertama…");
+
+/* ==================== DATA FETCH ==================== */
+async function pullSummary() {
+  try { S.summary = await (await fetch("/api/summary")).json(); updHeader(); renderKpi(); renderCtrl(); updStory(); }
+  catch { /* offline */ }
+}
+async function pullHist() {
+  try {
+    const j = await (await fetch("/api/history?hours=24")).json();
+    if (j?.series?.t?.length) { S.hist = j; buildTimeline(); renderKpi(); renderChCards(); drawBigChart(); }
+  } catch { /* offline */ }
+}
+async function pullHourly() {
+  try { S.hourly = await (await fetch("/api/hourly?days=7")).json(); renderHeat(); }
+  catch { /* offline */ }
+}
+async function pullHA() {
+  const chip = $("#haChip");
+  try {
+    const j = await (await fetch("/api/ha/states")).json();
+    S.haOK = !!j.connected; S.haEntities = j.entities || [];
+    chip.textContent = S.haOK ? `HA: ${S.haEntities.length} entitas ✓` : "HA: estimasi daya";
+    chip.style.background = S.haOK ? "#dcfce7" : "";
+    chip.style.color = S.haOK ? "#14532d" : "";
+    renderHA(); renderRooms(); updStory();
+  } catch { S.haOK = false; chip.textContent = "HA: ✗"; }
+}
+pullSummary(); pullHist(); pullHourly(); pullHA();
+setInterval(pullSummary, 15000);
+setInterval(pullHist, 300000);
+setInterval(pullHourly, 600000);
+setInterval(pullHA, 5000);
+
+/* ==================== TABS ==================== */
+document.querySelector(".tabs").addEventListener("click", e => {
+  const b = e.target.closest("button[data-tab]"); if (!b) return;
+  S.tab = b.dataset.tab;
+  document.querySelectorAll(".tabs button").forEach(x => {
+    if (x === b) x.setAttribute("aria-current", "page"); else x.removeAttribute("aria-current");
+  });
+  for (const t of ["twin","sensor","ctrl","help"]) $("#tab-" + t).hidden = t !== S.tab;
+  if (S.tab === "sensor") { renderChCards(); drawBigChart(); renderHeat(); }
+  if (S.tab === "ctrl") renderCtrl();
+});
+$("#btnLive").onclick = () => {
+  S.playing = !S.playing;
+  $("#btnLive").textContent = S.playing ? "⏸ JEDA LIVE" : "▶ LANJUTKAN LIVE";
+  $("#btnLive").classList.toggle("paused", !S.playing);
+};
+$("#btnFull").onclick = () => {
+  const w = $(".view-wrap");
+  if (!document.fullscreenElement) w.requestFullscreen?.().catch(() => {});
+  else document.exitFullscreen?.();
+};
+
+/* ==================== TIMELINE ==================== */
+function histEvents() {
+  const out = [], s = S.hist?.series; if (!s) return out;
+  for (let i = 1; i < s.t.length; i++) {
+    const v = s.voltage[i], p = s.power[i];
+    if (v != null && (v < 205 || v > 238)) out.push({ i, text:`Tegangan ${fmt(v,1)} V` });
+    else if (p != null && s.power[i-1] != null && p > 500 && p > s.power[i-1] * 1.8) out.push({ i, text:`Lonjakan beban ${fmt(p)} W` });
+  }
+  return out.filter((e, idx, a) => idx === 0 || e.i - a[idx-1].i > 6).slice(-24);
+}
+function buildTimeline() {
+  const s = S.hist.series, n = s.t.length;
+  const r = $("#tlRange"); r.max = n - 1;
+  $("#tlT0").textContent = dhm(s.t[0]);
+  $("#tlT1").textContent = dhm(s.t[n-1]);
+  $("#tlMarks").innerHTML = histEvents().map(e =>
+    `<button class="tl-mark" data-i="${e.i}" style="left:${(e.i/(n-1)*100).toFixed(2)}%" aria-label="${esc(e.text)}">` +
+    `<span style="background:${e.text.includes("Lonjakan") ? "#d97706" : "#1d5fa8"}"></span></button>`).join("");
+  $("#tlMarks").querySelectorAll(".tl-mark").forEach(b => {
+    b.onmouseenter = b.onfocus = () => showTlTip(+b.dataset.i);
+    b.onmouseleave = b.onblur = hideTlTip;
+    b.onclick = () => scrubTo(+b.dataset.i);
+  });
+  updTlFill();
+}
+let tlTimer = null;
+function showTlTip(i) {
+  const s = S.hist.series, k = METRICS[S.metric].key;
+  const tip = document.createElement("div");
+  tip.className = "tip"; tip.id = "tlTip";
+  tip.style.left = `min(calc(${(i/(s.t.length-1)*100).toFixed(2)}% - 110px), calc(100% - 250px))`;
+  tip.style.top = "-74px";
+  tip.innerHTML = `<div class="mono" style="font-size:11px;color:#aab3ae">${dhm(s.t[i])} WIB</div>` +
+    `<div style="margin-top:4px">Daya <strong class="mono">${fmt(s.power[i])} W</strong> · Tegangan <strong class="mono">${fmt(s.voltage[i],1)} V</strong></div>` +
+    `<div style="margin-top:4px;font-size:11px;color:#aab3ae">klik untuk lompat ke waktu ini</div>`;
+  $("#tlMarks").appendChild(tip);
+}
+function hideTlTip() { $("#tlTip")?.remove(); }
+function updTlFill() {
+  const r = $("#tlRange"), n = +r.max || 0;
+  $("#tlFill").style.width = (n ? (r.value / n * 100) : 0) + "%";
+}
+function scrubTo(i) {
+  S.replay.on = true; S.replay.i = Math.max(0, Math.min(i, (S.hist?.series.t.length || 1) - 1));
+  $("#tlRange").value = S.replay.i;
+  $("#tlBadge").textContent = "REPLAY"; $("#tlBadge").className = "pill on";
+  $("#hMode").textContent = "SUMBER: REPLAY";
+  $("#btnBack").hidden = false;
+  $("#tlTNow").textContent = dhm(S.hist.series.t[S.replay.i]) + " WIB";
+  updTlFill(); updHeader(); renderKpi(); renderRooms(); updStory(); applyWindows();
+}
+$("#tlRange").addEventListener("input", e => scrubTo(+e.target.value));
+$("#btnBack").onclick = () => {
+  S.replay.on = false;
+  $("#tlBadge").textContent = "LIVE"; $("#tlBadge").className = "pill off";
+  $("#hMode").textContent = "SUMBER: LIVE";
+  $("#btnBack").hidden = true;
+  $("#tlTNow").textContent = "LIVE";
+  updHeader(); renderKpi(); renderRooms(); updStory(); applyWindows();
+};
+
+/* ==================== KPI ==================== */
+function renderKpi() {
+  const h = S.hist?.series, tar = S.tariff;
+  const live = S.replay.on ? null : S.last;
+  const rp = h ? h.power.reduce((a, b) => a + (b || 0), 0) / Math.max(1, h.power.length) : null; // rata2 W per 15m ~ energi
+  const kwhToday = S.summary?.days?.length
+    ? S.summary.days.filter(d => d.t >= startOfTodayWIB()).reduce((a, b) => a + b.kwh, 0) : null;
+  const bal = S.summary?.token?.balance_kwh;
+  const ps = S.summary?.power_stats;
+  const vNow = curVolt();
+  const daysLeft = bal != null && rp ? bal / (rp / 1000 * 24) : null;
+  const cards = [
+    { lb:"Daya sekarang", v:`${fmt(live?.power ?? curPower())} W`, sub: ps ? `min ${fmt(ps.today_min_w)} · maks ${fmt(ps.today_max_w)} W` : "live PM5350", sp: spark(h?.power) },
+    { lb:"Tegangan", v:`${fmt(vNow, 1)} V`, sub: vNow == null ? "" : vNow < 200 || vNow > 240 ? "⚠ di luar 200–240 V" : "normal (200–240 V)", sp: spark(h?.voltage, 64, 24, "#1d5fa8") },
+    { lb:"Arus", v:`${fmt(live?.current, 2)} A`, sub:"fasa tunggal", sp: spark(h?.current, 64, 24, "#b45309") },
+    { lb:"Frekuensi", v:`${fmt(live?.frequency, 2)} Hz`, sub:" nominal 50 Hz", sp: spark(h?.frequency, 64, 24, "#7c3aed") },
+    { lb:"kWh hari ini", v: fmt(kwhToday, 2), sub: kwhToday != null ? `≈ Rp ${fmt(kwhToday * tar)}` : "agregat per jam", sp:"" },
+    { lb:"Sisa token", v:`${fmt(bal, 1)} kWh`, sub: bal == null ? "" : bal < 0 ? `⚠ minus — ≈ ${fmt(daysLeft,1)} hari` : daysLeft != null ? `≈ ${fmt(daysLeft,1)} hari lagi` : "", sp:"" },
+  ];
+  $("#kpis").innerHTML = cards.map(c =>
+    `<div class="kpi"><div class="lb">${c.lb}</div><div class="row"><div class="v">${c.v}</div>${c.sp}</div><div class="sub">${c.sub}</div></div>`).join("");
+  const kwh7 = (S.summary?.days || []).reduce((a, b) => a + b.kwh, 0);
+  $("#estSub").textContent = kwh7 ? `Pemakaian 8 hari terakhir ≈ ${fmt(kwh7, 1)} kWh ≈ Rp ${fmt(kwh7 * tar)} · tarif bisa diubah di tab KENDALI.` : "Menunggu data agregat…";
+  $("#tokBig").textContent = fmt(bal, 1);
+  $("#tokSub").textContent = S.summary?.token?.updated_at ? "diperbarui " + dhm(S.summary.token.updated_at) + " WIB" : "";
+}
+function startOfTodayWIB() {
+  const d = new Date(Date.now() + WIB);
+  d.setUTCHours(0, 0, 0, 0);
+  return d.getTime() - WIB;
+}
+
+/* ==================== STORYLINE ==================== */
+function updStory() {
+  const el = $("#story");
+  if (S.replay.on && S.hist) {
+    const s = S.hist.series, i = S.replay.i;
+    el.textContent = `⏱ Replay ${dhm(s.t[i])} WIB — beban ${fmt(s.power[i])} W, tegangan ${fmt(s.voltage[i],1)} V. Tekan KEMBALI KE LIVE untuk waktu nyata.`;
+    return;
+  }
+  if (!S.last) { el.textContent = "Menunggu data dari PM5350…"; return; }
+  const p = S.last.power ?? 0, v = S.last.voltage, f = S.last.frequency;
+  let t = `Beban rumah ${fmt(p)} W · ${fmt(v,1)} V · ${fmt(f,2)} Hz`;
+  if (v != null && v < 200) t += " — ⚠ tegangan rendah (sag)";
+  else if (v != null && v > 240) t += " — ⚠ tegangan tinggi (swell)";
+  else t += " — kondisi normal";
+  const onCnt = ["rt","dapur","kdepan","kamar"].filter(k => roomOn(k)).length;
+  if (S.haOK) t += ` · ${onCnt} ruangan menyala`;
+  const bal = S.summary?.token?.balance_kwh;
+  if (bal != null && bal < 0) t += ` · ⚠ token minus ${fmt(bal,1)} kWh, segera isi!`;
+  el.textContent = t;
+}
+
+/* ==================== STATUS RUANGAN (aside TWIN) ==================== */
+const ROOM_KEYS = {
+  rt:     { n:"Ruang Tamu", kw:["ruang tamu|living"], tier:150 },
+  dapur:  { n:"Dapur", kw:["dapur|kitchen"], tier:300 },
+  kdepan: { n:"Kamar Depan", kw:["kamar depan|depan"], tier:100 },
+  kamar:  { n:"Kamar", kw:["kamar(?! depan)|kamar tidur"], tier:80 },
+};
+function haOnFor(key) {
+  if (!S.haOK || !S.haEntities?.length) return null;
+  const re = new RegExp(ROOM_KEYS[key].kw[0], "i");
+  for (const e of S.haEntities)
+    if ((e.domain === "light" || e.domain === "switch") && re.test(e.name) && e.state === "on") return true;
+  return false;
+}
+function roomOn(key) {
+  const p = curPower() ?? 0;
+  const ha = haOnFor(key);
+  return ha != null ? ha : p >= ROOM_KEYS[key].tier;
+}
+function renderRooms() {
+  let host = $("#roomCard");
+  if (!host) {
+    host = document.createElement("div");
+    host.innerHTML = `<div class="card" style="margin-top:12px"><h3 style="margin:0 0 4px">Status Ruangan</h3>` +
+      `<div style="font-size:12px;color:var(--mut)">beacon di scene 3D mengikuti tabel ini</div><div id="roomCard"></div></div>`;
+    $("#tab-twin").appendChild(host);
+    host = host.querySelector("#roomCard");
+    host.id = "roomList";
+  }
+  host.innerHTML = Object.entries(ROOM_KEYS).map(([k, r]) => {
+    const on = roomOn(k);
+    return `<div class="roomrow"><span class="dot" style="background:${on ? "var(--ok)" : "#9aa39e"}"></span>` +
+      `<span class="nm">${r.n}</span><span class="dm">${S.haOK ? "HA" : "est. " + r.tier + " W"}</span>` +
+      `<span class="pill ${on ? "on" : "off"}">${on ? "NYALA" : "MATI"}</span></div>`;
+  }).join("");
+}
+renderRooms();
+
+/* ==================== TAB SENSOR ==================== */
+function renderChCards() {
+  const h = S.hist?.series;
+  $("#chCards").innerHTML = Object.entries(METRICS).map(([k, m]) => {
+    const arr = h?.[m.key] || [];
+    const vNow = S.replay.on ? arr[S.replay.i] : S.last?.[m.key];
+    const bad = k === "voltage" && vNow != null && (vNow < 200 || vNow > 240);
+    const badF = k === "frequency" && vNow != null && (vNow < 49.4 || vNow > 50.6);
+    return `<button class="chcard ${S.metric === k ? "sel" : ""}" data-m="${k}">` +
+      `<div>${m.label} <span style="font-weight:400">(${m.unit})</span></div>` +
+      `<div class="v">${fmt(vNow, m.d)}</div>` +
+      `<span class="pill ${bad || badF ? "off" : "on"}" style="${bad || badF ? "background:#fef3c7;color:#78350f" : ""}">${bad || badF ? "PERIKSA" : "NORMAL"}</span>` +
+      `<div style="margin-top:6px">${spark(arr, 120, 30, m.color)}</div></button>`;
+  }).join("");
+}
+$("#chCards").addEventListener("click", e => {
+  const b = e.target.closest("[data-m]"); if (!b) return;
+  S.metric = b.dataset.m; renderChCards(); drawBigChart();
+});
+function drawBigChart() {
+  const m = METRICS[S.metric], s = S.hist?.series?.[m.key], t = S.hist?.series?.t;
+  const svg = $("#bigChart");
+  if (!s || !s.length) { svg.innerHTML = `<text x="320" y="114" text-anchor="middle" font-size="13" fill="#6a746f">Menunggu data riwayat…</text>`; return; }
+  const X0 = 44, X1 = 636, Y0 = 10, Y1 = 200, N = 120;
+  const pts = []; for (let i = 0; i < N; i++) pts.push(s[Math.floor(i / (N - 1) * (s.length - 1))]);
+  const vals = pts.filter(x => x != null && isFinite(x));
+  const mn = Math.min(...vals), mx = Math.max(...vals), pad = (mx - mn) * 0.12 || 1;
+  const lo = mn - pad, hi = mx + pad;
+  const sx = i => X0 + i / (N - 1) * (X1 - X0);
+  const sy = v => Y1 - (v - lo) / (hi - lo) * (Y1 - Y0);
+  let grid = "", poly = "";
+  for (let g = 0; g <= 4; g++) {
+    const v = lo + (hi - lo) * g / 4, y = sy(v);
+    grid += `<line x1="${X0}" x2="${X1}" y1="${y}" y2="${y}" stroke="#e3e7e4"/>` +
+      `<text x="${X0-6}" y="${y+4}" text-anchor="end" font-size="11" fill="#6a746f" font-family="IBM Plex Mono,monospace">${fmt(v, m.d > 0 ? 1 : 0)}</text>`;
+  }
+  let lastX = null, lastIdx = -99;
+  pts.forEach((v, i) => {
+    if (v == null || !isFinite(v)) { lastX = null; return; }
+    const x = sx(i), y = sy(v);
+    if (lastX != null && i - lastIdx < 2) poly += ` L${x.toFixed(1)},${y.toFixed(1)}`;
+    else poly += ` M${x.toFixed(1)},${y.toFixed(1)}`;
+    lastX = x; lastIdx = i;
+  });
+  svg.innerHTML = grid +
+    `<line x1="${X0}" x2="${X1}" y1="${Y1}" y2="${Y1}" stroke="#d5dad6"/>` +
+    `<path d="${poly}" fill="none" stroke="${m.color}" stroke-width="2"/>` +
+    `<text x="${X0}" y="222" font-size="11" fill="#6a746f" font-family="IBM Plex Mono,monospace">${hm(t[0])}</text>` +
+    `<text x="${X1}" y="222" text-anchor="end" font-size="11" fill="#6a746f" font-family="IBM Plex Mono,monospace">${hm(t[t.length-1])}</text>` +
+    `<rect id="chHit" x="${X0}" y="${Y0}" width="${X1-X0}" height="${Y1-Y0}" fill="transparent" style="cursor:crosshair"/>`;
+  const hit = svg.querySelector("#chHit");
+  hit.onpointermove = hit.onpointerdown = (e2) => {
+    const r = svg.getBoundingClientRect();
+    const fx = (e2.clientX - r.left) / r.width * 640;
+    const i = Math.max(0, Math.min(N - 1, Math.round((fx - X0) / (X1 - X0) * (N - 1))));
+    const v = pts[i], tip = $("#chTip");
+    tip.hidden = false;
+    tip.style.left = `min(${(sx(i)/640*100).toFixed(1)}%, calc(100% - 190px))`;
+    tip.style.top = "8px";
+    tip.innerHTML = `<div class="mono" style="font-size:11px;color:#aab3ae">${dhm(t[Math.floor(i/(N-1)*(t.length-1))])} WIB</div>` +
+      `<div style="display:flex;gap:6px;align-items:center;margin-top:4px"><svg width="16" height="6"><line x1="1" y1="3" x2="15" y2="3" stroke="${m.color}" stroke-width="3" stroke-linecap="round"/></svg>` +
+      `<strong style="font-size:12px">${m.label}</strong><span class="mono" style="margin-left:auto">${fmt(v, m.d)} ${m.unit}</span></div>`;
+    svg.querySelectorAll(".hoverline").forEach(x => x.remove());
+    const ln = document.createElementNS("http://www.w3.org/2000/svg", "line");
+    ln.setAttribute("x1", sx(i)); ln.setAttribute("x2", sx(i));
+    ln.setAttribute("y1", Y0); ln.setAttribute("y2", Y1);
+    ln.setAttribute("stroke", "#1d2327"); ln.setAttribute("stroke-dasharray", "3 3"); ln.setAttribute("opacity", "0.6");
+    ln.setAttribute("class", "hoverline");
+    svg.appendChild(ln);
+  };
+  hit.onpointerleave = () => { $("#chTip").hidden = true; svg.querySelectorAll(".hoverline").forEach(x => x.remove()); };
+}
+function renderHeat() {
+  const rows = S.hourly?.rows || [];
+  if (!rows.length) { $("#heat").innerHTML = `<div style="grid-column:1/-1;font-size:13px;color:var(--mut2)">Menunggu data…</div>`; return; }
+  const byCell = new Map();
+  for (const r of rows) {
+    const d = new Date(r.t + WIB), day = new Date(r.t + WIB); day.setUTCHours(0,0,0,0);
+    const key = day.getTime() + ":" + d.getUTCHours();
+    byCell.set(key, (byCell.get(key) || 0) + r.kwh);
+  }
+  const days = [...new Set([...byCell.keys()].map(k => +k.split(":")[0]))].sort().slice(-7);
+  const mx = Math.max(...byCell.values(), 0.5);
+  let html = "<div></div>" + Array.from({length:24}, (_, h) => `<div style="text-align:center;color:var(--mut2)">${h}</div>`).join("");
+  for (const dayTs of days) {
+    const dl = new Date(dayTs + WIB);
+    html += `<div class="hl">${["Min","Sen","Sel","Rab","Kam","Jum","Sab"][dl.getUTCDay()]}</div>`;
+    for (let h = 0; h < 24; h++) {
+      const v = byCell.get(dayTs + ":" + h);
+      if (v == null) { html += `<div class="hc" style="background:#f0f2f0"></div>`; continue; }
+      const a = 0.15 + 0.85 * Math.min(1, v / mx);
+      html += `<div class="hc" style="background:rgba(14,107,106,${a.toFixed(2)})" title="${fmt(v,2)} kWh">${v >= 1 ? fmt(v,1) : ""}</div>`;
+    }
+  }
+  $("#heat").innerHTML = html;
+}
+
+/* ==================== TAB KENDALI ==================== */
+function renderHA() {
+  const list = $("#haList"); if (!list) return;
+  if (!S.haEntities?.length) {
+    list.innerHTML = `<div style="padding:12px 4px;font-size:13px;color:var(--mut2)">Tidak ada entitas HA. Isi <span class="mono">HASS_URL</span> &amp; <span class="mono">HASS_TOKEN</span> di .env lalu <span class="mono">pm2 restart digital-twin</span>.</div>`;
+    return;
+  }
+  list.innerHTML = S.haEntities.map(e => {
+    const on = e.state === "on";
+    const togglable = ["light","switch","fan"].includes(e.domain);
+    return `<div class="devrow"><span class="nm">${esc(e.name)}<div class="d mono">${esc(e.entity_id)}</div></span>` +
+      `<span class="pill ${on ? "on" : "off"}">${e.state === "on" ? "NYALA" : e.state === "off" ? "MATI" : esc(e.state)}</span>` +
+      (togglable ? `<button class="tgl ${on ? "on" : ""}" data-eid="${esc(e.entity_id)}">${on ? "MATIKAN" : "NYALAKAN"}</button>` : "") +
+      `</div>`;
+  }).join("");
+}
+$("#haList").addEventListener("click", async e => {
+  const b = e.target.closest("[data-eid]"); if (!b) return;
+  b.disabled = true; b.textContent = "…";
+  try {
+    const r = await fetch("/api/ha/toggle", { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify({ entity_id: b.dataset.eid }) });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error || r.status);
+  } catch (err) { alert("Gagal toggle: " + err.message); }
+  setTimeout(pullHA, 800);
+});
+async function tokenPost(path, val, msgEl) {
+  const host = $(msgEl);
+  host.innerHTML = `<div class="msg ok">Mengirim…</div>`;
+  try {
+    const r = await fetch(path, { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify({ value: val }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || "HTTP " + r.status);
+    host.innerHTML = `<div class="msg ok">✓ Berhasil. Saldo diperbarui lewat token_manager.</div>`;
+    setTimeout(pullSummary, 800);
+  } catch (err) {
+    host.innerHTML = `<div class="msg err">✗ ${esc(err.message)}</div>`;
+  }
+}
+$("#btnTop").onclick = () => {
+  const v = Number($("#inTop").value);
+  if (!(v > 0)) return alert("Isi nilai kWh lebih besar dari 0.");
+  if (!confirm(`Isi token sebanyak ${fmt(v,1)} kWh?`)) return;
+  tokenPost("/api/token/topup", v, "#tokMsg");
+};
+$("#btnSet").onclick = () => {
+  const v = Number($("#inSet").value);
+  if (!isFinite(v)) return alert("Isi nilai saldo (kWh).");
+  if (!confirm(`Set saldo menjadi ${fmt(v,1)} kWh? (koreksi manual)`)) return;
+  tokenPost("/api/token/set", v, "#tokMsg");
+};
+$("#inTar").value = S.tariff;
+$("#inTar").addEventListener("change", e => {
+  const v = Number(e.target.value);
+  if (v >= 100 && v <= 10000) { S.tariff = v; localStorage.setItem("ht.tariff", v); }
+  e.target.value = S.tariff;
+  renderKpi();
+});
+function renderCtrl() { renderHA(); }
+
+/* ==================== PANDUAN ==================== */
+const TOUR = [
+  { t:"Baca scene 3D", b:"Geser untuk memutar, scroll untuk zoom, klik lantai ruangan untuk info.\n\nRumah adalah cutaway sesuai denah asli 6×10 m: carport+teras 3×6 di depan, ruang tamu tembus ke dapur 3×7, kamar depan 3×2,5, KM 1×1, dan kamar 3×3,5.", look:"Titik biru bergerak = aliran energi dari meter PLN. Kecepatannya mengikuti beban rumah saat itu." },
+  { t:"Mode dinding & atap", b:"Tombol 🧱 POTONGAN/PENUH mengubah tinggi dinding — mode potongan membuat semua ruangan terlihat dari atas.\n\nTombol 🏠 ATAP menampilkan atap datar transparan.", look:"Pada mode PENUH, bukaan pintu depan tetap terlihat — satu-satunya jalan masuk, tepat menghadap ruang tamu." },
+  { t:"Beacon & status ruangan", b:"Bola di atas tiap ruangan adalah beacon: hijau = lampu ruangan NYALA (dari Home Assistant), abu = mati.\n\nTanpa token HA, status diestimasi dari ambang daya.", look:"Tabel Status Ruangan di bawah scene harus cocok dengan beacon." },
+  { t:"Timeline putar ulang", b:"Kartu 'Putar Ulang 24 Jam' menampilkan riwayat daya 24 jam terakhir dari PostgreSQL.\n\nGeser slider atau klik tanda ● untuk melompat ke saat kejadian.", look:"Tanda biru = tegangan menyimpang, oranye = lonjakan beban. Saat replay, seluruh tampilan mengikuti waktu itu." },
+  { t:"KPI ber-sparkline", b:"Kartu di bawah timeline: daya, tegangan, arus, frekuensi, kWh hari ini, dan sisa token.\n\nSparkline = 24 jam terakhir, angka = nilai saat ini (atau nilai replay).", look:"Jika token minus, kartu menampilkan perkiraan berapa hari lagi sebelum menggantung." },
+  { t:"Tab SENSOR", b:"Kartu kanal V/A/W/Hz dengan status NORMAL/PERIKSA, grafik 24 jam dengan kursor detail, dan peta panas konsumsi 7 hari × 24 jam.", look:"Peta panas memakai data agregat per jam — jam sibuk tampak paling gelap." },
+  { t:"Tab KENDALI", b:"Nyalakan/matikan lampu lewat Home Assistant, isi token prabayar, dan atur tarif listrik untuk estimasi biaya.", look:"Token dikirim ke token_manager (penulis tunggal tabel meter_tokens) — bukan ditulis langsung ke DB." },
+  { t:"Log kejadian", b:"Saat twin terbuka, sistem memantau SSE tiap detik: sag/swell tegangan, frekuensi keluar batas, lonjakan beban, dan reset meter.", look:"Filter PERINGATAN menyembunyikan catatan rutin." },
+];
+let gStep = 0;
+function renderTour() {
+  $("#gDots").innerHTML = TOUR.map((_, i) => `<span class="${i === gStep ? "on" : ""}"></span>`).join("");
+  $("#gNum").textContent = `${gStep + 1} / ${TOUR.length}`;
+  $("#gTitle").textContent = TOUR[gStep].t;
+  $("#gBody").textContent = TOUR[gStep].b;
+  $("#gLook").hidden = !TOUR[gStep].look;
+  $("#gLookTxt").textContent = TOUR[gStep].look || "";
+  $("#gPrev").disabled = gStep === 0;
+  $("#gNext").textContent = gStep === TOUR.length - 1 ? "SELESAI ⟲" : "LANJUT →";
+}
+$("#gPrev").onclick = () => { if (gStep > 0) { gStep--; renderTour(); } };
+$("#gNext").onclick = () => { gStep = (gStep + 1) % TOUR.length; renderTour(); };
+renderTour();
+$("#gloss").innerHTML = [
+  ["kWh", "kilowatt-jam — satuan energi; 1 kWh = 1000 W selama 1 jam"],
+  ["Sag / Swell", "tegangan turun (< 200 V) / naik (> 240 V) sesaat — bisa dari start motor besar atau gangguan jaringan"],
+  ["PF", "power factor — rasio daya aktif terhadap daya semu; rendah = boros arus"],
+  ["Modbus RTU", "protokol serial industri yang dipakai PM5350 (9600 8N1 via USB-RS485)"],
+  ["MQTT", "protokol publish-subscribe; meter menerbitkan ke topik pm/json"],
+  ["SSE", "server-sent events — kanal push satu arah dari server twin ke browser"],
+  ["Register 3053", "register Modbus daya aktif PM5350 (kW, dikali 1000 → W)"],
+  ["Token prabayar", "saldo kWh di tabel meter_tokens; berkurang otomatis sesuai pemakaian"],
+  ["Home Assistant", "platform smart home — sumber status & kendali lampu/kipas via REST API"],
+  ["Cutaway", "model 3D berdinding rendah agar interior terlihat dari atas"],
+].map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");
+
+/* ==================== 3D SCENE ==================== */
+// Denah (meter, x 0..6, z 0=jalan .. 10=belakang) — tervalidasi: 8 ruangan, 60 m²
+const ROOMS = [
+  { id:"carport", n:"CARPORT",     d:"3×3",   x1:0,z1:0, x2:3,z2:3,   c:0x27304f },
+  { id:"teras",   n:"TERAS",       d:"3×3",   x1:3,z1:0, x2:6,z2:3,   c:0x333f6b },
+  { id:"rt",      n:"RUANG TAMU",  d:"3×3,5", x1:3,z1:3, x2:6,z2:6.5, c:0x2f4a5e, win:"rt" },
+  { id:"dapur",   n:"DAPUR",       d:"3×3,5", x1:3,z1:6.5,x2:6,z2:10,  c:0x345846, win:"dapur" },
+  { id:"kdepan",  n:"KAMAR DEPAN", d:"3×2,5", x1:0,z1:3, x2:3,z2:5.5, c:0x54436b, win:"kdepan" },
+  { id:"km1",     n:"KM 1",        d:"1×1",   x1:0,z1:5.5,x2:1,z2:6.5, c:0x46566b },
+  { id:"sisa",    n:"SISA",        d:"2×1",   x1:1,z1:5.5,x2:3,z2:6.5, c:0x232c49 },
+  { id:"kamar",   n:"KAMAR",       d:"3×3,5", x1:0,z1:6.5,x2:3,z2:10,  c:0x6b5e35, win:"kamar" },
+];
+const CX = 3, CZ = 5, T = 0.15;
+const mount = $("#mount");
+const renderer = new THREE.WebGLRenderer({ antialias:true });
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+mount.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 200);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.maxPolarAngle = Math.PI * 0.49;
+controls.minDistance = 3; controls.maxDistance = 45; controls.target.set(0, 0.5, 0);
+const VIEWS = {
+  depan: { p:[1.5, 3.4, 13.5], t:[0, 1, -1] },
+  iso:   { p:[9.5, 10, 12],    t:[0, 0.5, 0] },
+  atas:  { p:[0, 17, 0.01],    t:[0, 0, 0] },
+};
+function setView(k) {
+  const v = VIEWS[k]; if (!v) return;
+  camera.position.set(...v.p); controls.target.set(...v.t);
+}
+setView("iso");
+document.querySelectorAll("[data-view]").forEach(b => b.onclick = () => setView(b.dataset.view));
+
+const hemi = new THREE.HemisphereLight(0xbfd4ff, 0x1a2035, 0.9); scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xfff2d8, 1.6);
+sun.position.set(10, 14, -6); sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left:-12, right:12, top:12, bottom:-12, far:50 });
+sun.shadow.camera.updateProjectionMatrix();
+scene.add(sun);
+
+scene.add(Object.assign(new THREE.Mesh(new THREE.PlaneGeometry(80, 80),
+  new THREE.MeshStandardMaterial({ color:0x39463a, roughness:1 })),
+  { rotation:-Math.PI/2, position:new THREE.Vector3(0,-0.02,0), receiveShadow:true }));
+const road = new THREE.Mesh(new THREE.PlaneGeometry(40, 2.4), new THREE.MeshStandardMaterial({ color:0x3a3a42, roughness:1 }));
+road.rotation.x = -Math.PI/2; road.position.set(0, -0.01, -(CZ + 1.2)); road.receiveShadow = true; scene.add(road);
+for (let i = -3; i <= 3; i++) {
+  const s = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.14), new THREE.MeshBasicMaterial({ color:0xd8d8c0 }));
+  s.rotation.x = -Math.PI/2; s.position.set(i * 2.6, 0, -(CZ + 1.2)); scene.add(s);
+}
+const fenceMat = new THREE.MeshStandardMaterial({ color:0x5a5f7a, roughness:0.8 });
+for (let i = 0; i < 12; i++) {
+  const p = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.55, 0.08), fenceMat);
+  p.position.set(-CX + 0.25 + i * 0.5, 0.275, -CZ); p.castShadow = true; scene.add(p);
+}
+const rail = new THREE.Mesh(new THREE.BoxGeometry(6, 0.07, 0.06), fenceMat);
+rail.position.set(0, 0.5, -CZ); scene.add(rail);
+
+// lantai ruangan (klik → info)
+const floorMeshes = [];
+for (const r of ROOMS) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(r.x2 - r.x1, 0.1, r.z2 - r.z1),
+    new THREE.MeshStandardMaterial({ color:r.c, roughness:0.9 }));
+  m.position.set((r.x1 + r.x2)/2 - CX, 0.05, (r.z1 + r.z2)/2 - CZ);
+  m.receiveShadow = true; m.userData.room = r;
+  scene.add(m); floorMeshes.push(m);
+}
+for (const [x, z, w, d] of [[4.6,3,0.8,0.3],[3,4,0.3,0.8],[3,6,0.3,0.8],[3,8,0.3,0.8],[1,6,0.3,0.6]]) {
+  const t = new THREE.Mesh(new THREE.BoxGeometry(w, 0.11, d), new THREE.MeshStandardMaterial({ color:0x8a5a2b, roughness:0.7 }));
+  t.position.set(x - CX, 0.06, z - CZ); scene.add(t);
+}
+
+// dinding
+const WALLS = [
+  ["z",10,0,6,0],["x",0,0,10,0],["x",6,0,10,0],["z",3,0,4.2,0],["z",3,5,6,0],
+  ["x",3,3,3.6,1],["x",3,4.4,5.6,1],["x",3,6.4,7.6,1],["x",3,8.4,10,1],
+  ["z",5.5,0,3,1],["z",6.5,0,3,1],["x",1,5.5,5.7,1],["x",1,6.3,6.5,1],
+];
+const wallGroup = new THREE.Group(); scene.add(wallGroup);
+const wallMatX = new THREE.MeshStandardMaterial({ color:0xd9dee8, roughness:0.85 });
+const wallMatIn = new THREE.MeshStandardMaterial({ color:0xb9bfd0, roughness:0.9 });
+const wallMeshes = [];
+for (const [ax, p, a1, a2, inner] of WALLS) {
+  const len = a2 - a1, c = (a1 + a2)/2;
+  const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), inner ? wallMatIn : wallMatX);
+  if (ax === "x") { m.scale.set(T, 1, len); m.position.set(p - CX, 0, c - CZ); }
+  else { m.scale.set(len, 1, T); m.position.set(c - CX, 0, p - CZ); }
+  m.castShadow = m.receiveShadow = true; m.userData.inner = inner;
+  wallGroup.add(m); wallMeshes.push(m);
+}
+for (const [x, z, w] of [[4.6,3,0.8],[3,4,0.8],[3,6,0.8],[3,8,0.8],[1,6,0.6]]) {
+  const l = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), wallMatIn);
+  l.userData = { inner:false, lintel:true, x, z, w }; l.visible = false;
+  wallGroup.add(l); wallMeshes.push(l);
+}
+const MODES = [{ n:"POTONGAN", ext:1.4, int:1.0, win:false }, { n:"PENUH", ext:3, int:2.6, win:true }];
+let wallMode = 0;
+function applyWalls() {
+  const md = MODES[wallMode];
+  for (const m of wallMeshes) {
+    if (m.userData.lintel) {
+      m.visible = md.win;
+      if (md.win) { m.scale.set(m.userData.w, 3 - md.int, T); m.position.set(m.userData.x - CX, (3 + md.int)/2, m.userData.z - CZ); }
+      continue;
+    }
+    const h = m.userData.inner ? md.int : md.ext;
+    m.scale.y = h; m.position.y = h/2;
+  }
+  winGroup.visible = md.win;
+  $("#btnWalls").textContent = "🧱 " + md.n;
+}
+$("#btnWalls").onclick = () => { wallMode = (wallMode + 1) % MODES.length; applyWalls(); };
+
+// atap transparan
+const roof = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.12, 10.4),
+  new THREE.MeshStandardMaterial({ color:0x8a93a8, transparent:true, opacity:0.28, roughness:0.6 }));
+roof.position.set(0, 3.1, 0); roof.visible = false; roof.castShadow = true; scene.add(roof);
+$("#btnRoof").onclick = () => { roof.visible = !roof.visible; $("#btnRoof").textContent = "🏠 ATAP: " + (roof.visible ? "NYALA" : "MATI"); };
+
+// jendela glow + lampu ruangan
+const winGroup = new THREE.Group(); scene.add(winGroup);
+const WINS = [["rt","x",6,3.6,5.6],["dapur","x",6,7.4,9.2],["dapur","z",10,3.8,5.2],["kdepan","x",0,3.6,5],["kamar","x",0,7.4,9]];
+const winMats = {};
+for (const [key, ax, p, a1, a2] of WINS) {
+  const len = a2 - a1, c = (a1 + a2)/2;
+  if (!winMats[key]) winMats[key] = new THREE.MeshStandardMaterial({ color:0x27354f, roughness:0.2, metalness:0.1, emissive:0xffe9a8, emissiveIntensity:0 });
+  for (const side of [-1, 1]) {
+    const w = new THREE.Mesh(new THREE.PlaneGeometry(ax === "x" ? len : 1.1, ax === "x" ? 1.1 : len), winMats[key]);
+    if (ax === "x") { w.position.set(p - CX + side * (T/2 + 0.012), 1.9, c - CZ); w.rotation.y = side > 0 ? Math.PI/2 : -Math.PI/2; }
+    else { w.position.set(c - CX, 1.9, p - CZ + side * (T/2 + 0.012)); if (side < 0) w.rotation.y = Math.PI; }
+    winGroup.add(w);
+  }
+}
+const roomLights = {};
+for (const key of ["rt","dapur","kdepan","kamar"]) {
+  const r = ROOMS.find(v => v.id === key);
+  const pl = new THREE.PointLight(0xffe9a8, 0, 7, 2);
+  pl.position.set((r.x1 + r.x2)/2 - CX, 2.4, (r.z1 + r.z2)/2 - CZ);
+  scene.add(pl); roomLights[key] = pl;
+}
+function applyWindows() {
+  const w = curPower() ?? 0;
+  for (const key of Object.keys(winMats)) {
+    const ha = haOnFor(key);
+    const on = ha != null ? ha : w >= ROOM_KEYS[key].tier;
+    winMats[key].emissiveIntensity = on ? 1.4 : 0;
+    winMats[key].color.set(on ? 0xffe9a8 : 0x27354f);
+    roomLights[key].intensity = on ? 14 : 0;
+  }
+}
+
+// beacon ruangan
+const beacons = {};
+for (const key of ["rt","dapur","kdepan","kamar"]) {
+  const r = ROOMS.find(v => v.id === key);
+  const b = new THREE.Mesh(new THREE.SphereGeometry(0.13, 16, 12), new THREE.MeshBasicMaterial({ color:0x9aa39e }));
+  b.position.set((r.x1 + r.x2)/2 - CX, 2.1, (r.z1 + r.z2)/2 - CZ);
+  scene.add(b); beacons[key] = b;
+}
+function applyBeacons() {
+  for (const key of Object.keys(beacons)) {
+    const on = roomOn(key);
+    beacons[key].material.color.setHex(on ? 0x16a34a : 0x9aa39e);
+    beacons[key].scale.setScalar(on ? 1 + 0.18 * Math.sin(performance.now()/300) : 1);
+  }
+}
+
+// mebel + meter PLN
+const furn = new THREE.Group(); scene.add(furn);
+function box(x, z, w, d, h, color, y = 0) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color, roughness:0.75 }));
+  m.position.set(x - CX, y + h/2, z - CZ); m.castShadow = m.receiveShadow = true;
+  furn.add(m); return m;
+}
+box(1.5,1.5,1.7,3.6,0.55,0x9aa3b5); box(1.5,1.2,1.5,1.8,0.45,0x8a93a8,0.55);
+box(3.6,0.6,0.5,0.5,0.45,0x7a5230); box(5.4,0.6,0.5,0.5,0.45,0x7a5230); box(4.5,0.7,0.55,0.55,0.4,0x5e4023);
+box(4,4.6,0.8,1.9,0.5,0x3d4f7a); box(3.35,5.6,1.9,0.8,0.5,0x3d4f7a); box(4.6,5.2,0.7,1.2,0.35,0x5e4023); box(5.9,4.6,0.12,1.4,0.75,0x11131f);
+box(5.6,8,0.7,3,0.85,0x6e7686); box(4.3,6.9,0.6,0.6,0.9,0x3a3f4a,0.85);
+box(1,4.3,1.2,1.9,0.45,0x8a6d9e); box(2.8,3.3,0.5,1.6,1.8,0x4a3d5e);
+box(0.9,8.6,1.2,1.9,0.45,0x9e8a6d); box(2.7,9.5,0.5,1.4,0.75,0x5e4023);
+box(0.35,5.85,0.4,0.6,0.4,0xe8e8ee); box(0.3,6.35,0.5,0.25,0.35,0xbfd8e8);
+// kibox meter PLN di dinding depan dekat pintu
+const meterBox = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.5, 0.16),
+  new THREE.MeshStandardMaterial({ color:0xe8e4d8, roughness:0.5 }));
+meterBox.position.set(4.6 - CX, 1.35, 3 - T/2 - 0.09); meterBox.castShadow = true; scene.add(meterBox);
+const meterLed = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 8), new THREE.MeshBasicMaterial({ color:0xdc2626 }));
+meterLed.position.set(4.6 - CX + 0.1, 1.5, 3 - T/2 - 0.18); scene.add(meterLed);
+
+// label ruangan
+function makeLabel(text, color = "#dfe6ff", px = 15, sub = null) {
+  const pad = 14, cv = document.createElement("canvas"), c2 = cv.getContext("2d");
+  const f = `${px}px "IBM Plex Sans", sans-serif`;
+  c2.font = f; const w = Math.ceil(c2.measureText(text).width) + pad * 2;
+  let h = px + pad * 2;
+  if (sub) { c2.font = `${Math.round(px * 0.68)}px "IBM Plex Sans", sans-serif`; h += Math.round(px * 0.8); }
+  cv.width = w; cv.height = h;
+  c2.fillStyle = "rgba(29,35,39,0.85)";
+  c2.beginPath(); c2.roundRect(1, 1, w - 2, h - 2, 9); c2.fill();
+  c2.strokeStyle = color + "66"; c2.stroke();
+  c2.font = f; c2.fillStyle = color; c2.textAlign = "center"; c2.textBaseline = "middle";
+  c2.fillText(text, w/2, sub ? pad + px/2 : h/2);
+  if (sub) { c2.font = `${Math.round(px * 0.68)}px "IBM Plex Sans", sans-serif`; c2.fillStyle = "#aab3ae"; c2.fillText(sub, w/2, pad + px + Math.round(px * 0.45)); }
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map:new THREE.CanvasTexture(cv), depthTest:false, transparent:true }));
+  sp.scale.set(w/90, h/90, 1);
+  return sp;
+}
+for (const r of ROOMS) {
+  const lbl = makeLabel(r.n, "#dfe6ff", 14, r.d + " m");
+  lbl.position.set((r.x1 + r.x2)/2 - CX, 0.85, (r.z1 + r.z2)/2 - CZ);
+  scene.add(lbl);
+}
+const lblEye = makeLabel("pandangan tembus: pintu → dapur (3×7 m)", "#7dd3fc", 11);
+lblEye.position.set(4.6 - CX, 0.5, 6.5 - CZ); lblEye.scale.multiplyScalar(0.85); scene.add(lblEye);
+
+// aliran energi: titik biru dari meter ke ruangan aktif
+const flows = [];
+{
+  const meterPos = new THREE.Vector3(4.6 - CX, 0.14, 3 - CZ);
+  for (const key of Object.keys(ROOM_KEYS)) {
+    const r = ROOMS.find(v => v.id === key);
+    const to = new THREE.Vector3((r.x1 + r.x2)/2 - CX, 0.14, (r.z1 + r.z2)/2 - CZ);
+    const line = new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints([meterPos, to]),
+      new THREE.LineBasicMaterial({ color:0x2563eb, transparent:true, opacity:0.35 }));
+    scene.add(line);
+    const dots = [];
+    for (let i = 0; i < 3; i++) {
+      const d = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), new THREE.MeshBasicMaterial({ color:0x2563eb }));
+      scene.add(d); dots.push(d);
+    }
+    flows.push({ key, a:meterPos, b:to, dots });
+  }
+}
+function applyFlows(dt) {
+  const p = curPower() ?? 0;
+  const speed = 0.25 + Math.min(1.6, p / 900);
+  for (const f of flows) {
+    const on = roomOn(f.key);
+    const vis = on && p > 5;
+    f.line.material.opacity = vis ? 0.35 : 0.1;
+    f.dots.forEach((d, i) => {
+      d.visible = vis;
+      if (!vis) return;
+      const t = ((performance.now()/1000 * speed) + i / f.dots.length) % 1;
+      d.position.lerpVectors(f.a, f.b, t);
+    });
+  }
+}
+
+// langit WIB
+function applySky() {
+  const h = new Date(Date.now() + WIB).getUTCHours();
+  const s = h >= 6 && h < 15 ? { sky:0x87b7e8, sunI:1.6, hemiI:0.9, sunC:0xfff2d8 }
+    : h >= 15 && h < 18 ? { sky:0xd88a4a, sunI:1.1, hemiI:0.6, sunC:0xffc48a }
+    : { sky:0x0a0e27, sunI:0.25, hemiI:0.3, sunC:0x9ab8ff };
+  scene.background = new THREE.Color(s.sky);
+  scene.fog = new THREE.Fog(s.sky, 30, 90);
+  sun.intensity = s.sunI; sun.color.set(s.sunC); hemi.intensity = s.hemiI;
+}
+applySky(); setInterval(applySky, 60000);
+
+// klik ruangan → info di storyline
+const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+let downAt = null;
+renderer.domElement.addEventListener("pointerdown", e => { downAt = [e.clientX, e.clientY]; });
+renderer.domElement.addEventListener("pointerup", e => {
+  if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 6) return;
+  const r = renderer.domElement.getBoundingClientRect();
+  ptr.set((e.clientX - r.left)/r.width * 2 - 1, -(e.clientY - r.top)/r.height * 2 + 1);
+  ray.setFromCamera(ptr, camera);
+  const hit = ray.intersectObjects(floorMeshes)[0];
+  if (hit?.object.userData.room) {
+    const rm = hit.object.userData.room;
+    const on = ROOM_KEYS[rm.id] ? roomOn(rm.id) : null;
+    $("#story").textContent = `📍 ${rm.n} (${rm.d} m)` + (on != null ? ` — lampu ${on ? "NYALA" : "MATI"}` : " — ruang non-listrik") + ` · beban rumah ${fmt(curPower())} W`;
+  }
+});
+
+// resize + loop
+function resize() {
+  const w = mount.clientWidth, h = mount.clientHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(mount); resize();
+
+applyWalls(); applyWindows(); applyBeacons();
+setInterval(() => { applyWindows(); applyBeacons(); renderRooms(); }, 2500);
+renderer.setAnimationLoop((tms) => {
+  const dt = Math.min(0.1, 16.7 / 1000);
+  controls.update();
+  applyFlows(dt);
+  // LED meter berkedip ∝ daya
+  meterLed.material.color.setHex((performance.now()/1000 * (0.5 + (curPower() ?? 0)/600)) % 1 < 0.5 ? 0xdc2626 : 0x5a1a1a);
+  renderer.render(scene, camera);
+});
+
+/* refresh periodik ringan */
+setInterval(updHeader, 5000);
+setInterval(updStory, 10000);
+</script>
+</body>
+</html>

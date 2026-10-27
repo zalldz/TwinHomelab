@@ -175,6 +175,23 @@ mengikuti Home Assistant (fallback: ambang daya), HUD live (W/V/token) dari
 API twin yang sama. Parameter `?hold=detik` menunda event load — berguna
 untuk screenshot headless.
 
+### House Power Twin (`/rumah-twin.html`)
+
+Dashboard twin gaya industrial (Three.js + IBM Plex, tanpa build step) dengan
+**data nyata** — bukan simulasi. Terinspirasi mockup *Standby Generator
+Digital Twin*, tapi semua angka berasal dari PM5350:
+
+- **Tab TWIN**: scene 3D cutaway denah rumah + **titik aliran energi** dari
+  meter PLN (kecepatan ∝ beban), beacon per ruangan (hijau = lampu nyala dari
+  HA), storyline naratif, **putar ulang 24 jam** (scrubber + tanda kejadian
+  sag/swell/lonjakan), KPI ber-sparkline, dan log kejadian real-time
+  (deteksi sag/swell/frekuensi/lonjakan/reset meter dari SSE).
+- **Tab SENSOR**: kartu kanal V/A/W/Hz (status NORMAL/PERIKSA), grafik 24 jam
+  dengan kursor detail, peta panas konsumsi 7×24 jam.
+- **Tab KENDALI**: toggle perangkat Home Assistant, isi token / set saldo,
+  tarif listrik (tersimpan di localStorage).
+- **Tab PANDUAN**: tur 8 langkah + glosarium.
+
 ---
 
 ## Fitur reliability
