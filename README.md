@@ -133,11 +133,17 @@ pm2 start ecosystem.config.js --only digital-twin
 ```
 
 - **Live**: SSE dari MQTT `pm/json` — partikel energi di kabel, jendela rumah
-  menyala bertingkat sesuai beban (25/120/300/600/1000 W), LED meter berkedip,
-  langit mengikuti jam WIB.
+  menyala mengikuti status Home Assistant (atau estimasi daya 25/120/300/600/1000 W),
+  LED meter berkedip, langit mengikuti jam WIB.
+- **Karakter RPG**: jalan pakai `WASD`/panah (`Shift` = lari), dekati objek lalu
+  tekan `E` untuk memeriksa; karakter membawa lentera saat malam.
 - **Interaktif**: klik tiang/trafo/meter/rumah/orb-token untuk kartu metrik +
   sparkline; gauge vital dengan zona aman; Mission Log untuk kejadian
   (sag/swell tegangan, lonjakan beban, meter reset).
+- **Smart Home (Home Assistant)**: panel `🏠 SMART HOME` menampilkan kondisi
+  lampu/kipas/TV/AC/dapur (NYALA/MATI) + tombol toggle via HA REST API. Isi
+  `HASS_URL` & `HASS_TOKEN` di `.env` (long-lived access token), lalu
+  `pm2 restart digital-twin`. Tanpa token, twin tetap jalan dengan estimasi.
 - **Berguna**: estimasi biaya (tarif dapat diubah), kWh harian/mingguan +
   chart 24 jam/30 hari/heatmap 7×24 jam, sisa token prabayar + perkiraan hari
   habis, **isi token / set saldo langsung dari twin** (di-proxy ke
@@ -147,7 +153,8 @@ pm2 start ecosystem.config.js --only digital-twin
 
 Endpoint `twin/server.js`: `/api/live` (SSE), `/api/summary`, `/api/history`,
 `/api/hourly`, `/api/token/topup` & `/api/token/set` (proxy token_manager),
-`/api/health`. Tanpa dependensi baru.
+`/api/ha/status|states|toggle` (Home Assistant), `/api/health`. Tanpa
+dependensi baru.
 
 ---
 

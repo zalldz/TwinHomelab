@@ -179,6 +179,7 @@ kbd{border:1px solid var(--bord);background:#0a1122;padding:1px 6px;color:var(--
     <span class="chip" id="clock">--:--:--</span>
     <span style="flex:1"></span>
     <span class="chip" id="mqttChip">MQTT …</span>
+    <span class="chip" id="haChip" style="cursor:pointer" title="Home Assistant">HA …</span>
     <span class="chip" id="btnSound" title="Suara (M)">🔇</span>
   </header>
 
@@ -200,11 +201,12 @@ kbd{border:1px solid var(--bord);background:#0a1122;padding:1px 6px;color:var(--
   <footer id="dock">
     <button class="dbtn" data-panel="stats" id="btnStats">📊 STATISTIK</button>
     <button class="dbtn" data-panel="token" id="btnToken">🔋 TOKEN</button>
+    <button class="dbtn" data-panel="smart" id="btnSmart">🏠 SMART HOME</button>
     <button class="dbtn" data-panel="badges" id="btnBadges">🏆 LENCANA</button>
     <button class="dbtn" data-panel="tt" id="btnTT">⏱ PERJALANAN WAKTU</button>
     <button class="dbtn" data-panel="help" id="btnHelp">❓ BANTUAN</button>
   </footer>
-  <div id="hint">💡 klik tiang, trafo, meter, rumah, atau orb token</div>
+  <div id="hint">🎮 WASD/panah: jalan · <b>E</b>: periksa objek di dekatmu · klik objek · <b>6</b>: smart home</div>
 </div>
 
 <div id="modal"><div id="mbox">
@@ -246,6 +248,7 @@ const dayKey=t=>{const d=new Date(t+TZ);return d.getUTCFullYear()*10000+(d.getUT
 const dayLabel=t=>{const d=new Date(t+TZ);const days=["Min","Sen","Sel","Rab","Kam","Jum","Sab"];return days[d.getUTCDay()]+" "+pad2(d.getUTCDate())+"/"+pad2(d.getUTCMonth()+1);};
 const fmtId=(v,dec=0)=>v==null||isNaN(v)?"—":Number(v).toLocaleString("id-ID",{maximumFractionDigits:dec,minimumFractionDigits:dec});
 const fmtRp=v=>v==null||isNaN(v)?"—":"Rp "+fmtId(v);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const HOUR=3600e3;
 
 // ---------- state ----------
@@ -260,6 +263,7 @@ const state={
   sound:localStorage.getItem("twin.sound")==="1",
   tariff:parseFloat(localStorage.getItem("twin.tariff")||"1444.7")||1444.7,
   xpBest:parseFloat(localStorage.getItem("twin.xpBest")||"0")||0,
+  ha:null,                         // {connected, url, error, entities[]}
   prev:null, lastSpikeLog:0,
   dataAge:null, dbOk:null,
 };
@@ -453,10 +457,37 @@ function ingest(d){
   checkBadges();
 }
 function hideLoading(){const l=$("#loading");if(l&&l.style.display!=="none"){l.style.display="none";logMsg("info","🎮","Selamat datang di POWER QUEST — dunia mengikuti data listrik nyatamu.");}}
+async function pollHA(){
+  try{
+    const j=await api("/api/ha/states");
+    state.ha=j;state.ha.count=j.entities?.length||0;
+  }catch(e){state.ha={connected:false,url:"—",error:e.message,entities:[]};}
+  updateChips();
+  if(openName==="smart"&&$("#modal").classList.contains("open")){
+    // refresh daftar perangkat saat panel terbuka (tanpa menutup modal)
+    panelSmartRefresh();
+  }
+}
+// state jendela dari HA: "on"/"off", atau null -> fallback heuristik daya
+function haWindowState(type){
+  const ents=state.ha?.entities;
+  if(!state.ha?.connected||!ents?.length)return null;
+  const pat={lamp:/lamp|light|lampu|downlight|gantung/i,fan:/kipas|fan|blower|exhaust/i,
+    tv:/\btv\b|televis/i,ac:/\bac\b|air.?cond|pendam/i,kitchen:/dapur|kitchen|kompur|rice|microwave/i}[type];
+  if(!pat)return null;
+  const e=ents.find(x=>pat.test(x.name)||pat.test(x.entity_id));
+  if(!e)return null;
+  return e.state==="on"?"on":e.state==="off"?"off":null;
+}
 function updateChips(){
   const c=$("#mqttChip");
   if(state.mqtt==="connected"){c.textContent="MQTT ✓";c.className="chip live";}
   else{c.textContent="MQTT ✗ "+state.mqtt;c.className="chip err";}
+  const hc=$("#haChip");
+  if(state.ha?.connected){hc.textContent=`HA ✓ ${state.ha.count||0}`;hc.className="chip live";hc.title="Home Assistant terhubung — klik untuk panel Smart Home";}
+  else if(state.ha&&/token/i.test(state.ha.error||"")){hc.textContent="HA ⚠ token";hc.className="chip";hc.title="Isi HASS_TOKEN di .env — klik untuk panduan";}
+  else if(state.ha){hc.textContent="HA ✗";hc.className="chip err";hc.title="Home Assistant tidak terhubung — klik untuk panduan";}
+  else{hc.textContent="HA …";hc.className="chip";}
   const lc=$("#liveChip");
   if(state.replay){lc.className="chip replay";lc.innerHTML="⏱ REPLAY";}
   else{lc.className="chip live";lc.innerHTML='<span class="dot"></span>LIVE';}
@@ -593,6 +624,113 @@ const clouds=[];for(let i=0;i<6;i++)clouds.push({x:Math.random()*W,y:40+Math.ran
 const ripples=[];
 const fireflies=[];for(let i=0;i<14;i++)fireflies.push({x:300+Math.random()*700,y:560+Math.random()*120,a:Math.random()*7,ph:Math.random()*7});
 const birds=[];let birdT=0;
+
+// ---- karakter pemain (RPG) ----
+const player={x:600,y:790,dir:"down",walk:0,moving:false};
+const keys={};
+let nearSpot=null;
+function updatePlayer(dt){
+  const uiOpen=$("#modal").classList.contains("open");
+  let dx=0,dy=0;
+  if(!uiOpen){
+    dx=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0);
+    dy=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0);
+  }
+  player.moving=!!(dx||dy);
+  if(player.moving){
+    const n=Math.hypot(dx,dy);dx/=n;dy/=n;
+    const spd=keys.shift?230:140;
+    player.x+=dx*spd*dt;player.y+=dy*spd*dt;
+    player.walk+=dt*spd/26;
+    player.dir=Math.abs(dx)>=Math.abs(dy)?(dx>0?"right":dx<0?"left":"down"):(dy>0?"down":"up");
+    // batas dunia: rumput kiri boleh sampai 560, depan rumah mulai 705
+    player.x=clamp(player.x,26,W-26);
+    player.y=clamp(player.y,player.x>1010?705:560,872);
+    // tiang PLN (tabrakan lingkaran)
+    const pdx=player.x-251,pdy=player.y-722,d=Math.hypot(pdx,pdy);
+    if(d<28&&d>0){player.x=251+pdx/d*28;player.y=722+pdy/d*28;}
+  }
+  // titik interaksi terdekat (selalu dihitung, juga saat diam)
+  let best=null,bd=110;
+  for(const h of HOTSPOTS){
+    const c=h.circle?{x:h.circle.x,y:h.circle.y}:{x:h.rect.x+h.rect.w/2,y:h.rect.y+h.rect.h/2};
+    const dist=Math.hypot(player.x-c.x,player.y-c.y);
+    if(dist<bd){bd=dist;best=h;}
+  }
+  nearSpot=best;
+}
+function drawPlayer(ctx,dl){
+  const {x,y}=player;
+  const t=player.moving?Math.sin(player.walk)*1:0;
+  const bob=player.moving?Math.abs(Math.sin(player.walk))*2.2:Math.sin(performance.now()/600)*0.8;
+  const leg=player.moving?Math.sin(player.walk)*6:0;
+  const swing=player.moving?Math.sin(player.walk)*4:0;
+  // bayangan
+  ctx.fillStyle="rgba(0,0,0,.28)";
+  ctx.beginPath();ctx.ellipse(x,y+3,12,4,0,0,7);ctx.fill();
+  const skin="#e8b98a",shirt="#2de2e6",shirt2="#1fb0b4",pants="#1a2748",hair="#3a2a1c",shoe="#13203a";
+  // kaki
+  ctx.strokeStyle=pants;ctx.lineWidth=4.5;ctx.lineCap="round";
+  ctx.beginPath();ctx.moveTo(x-4,y-14);ctx.lineTo(x-4+leg,y-1);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(x+4,y-14);ctx.lineTo(x+4-leg,y-1);ctx.stroke();
+  ctx.fillStyle=shoe;
+  ctx.fillRect(x-7+leg,y-3,7,4);ctx.fillRect(x+1-leg,y-3,7,4);
+  // badan
+  ctx.fillStyle=shirt;
+  ctx.beginPath();ctx.roundRect(x-8.5,y-31+bob,17,19,5);ctx.fill();
+  ctx.fillStyle=shirt2;ctx.fillRect(x-8.5,y-16+bob,17,4); // hem
+  // tangan
+  ctx.strokeStyle=skin;ctx.lineWidth=3.6;
+  ctx.beginPath();ctx.moveTo(x-8,y-28+bob);ctx.lineTo(x-10-swing,y-17+bob);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(x+8,y-28+bob);ctx.lineTo(x+10+swing,y-17+bob);ctx.stroke();
+  // kepala
+  ctx.fillStyle=skin;
+  ctx.beginPath();ctx.arc(x,y-39+bob,7.5,0,7);ctx.fill();
+  ctx.fillStyle=hair;
+  ctx.beginPath();ctx.arc(x,y-40.5+bob,7.5,Math.PI,Math.PI*2);ctx.fill();
+  if(player.dir!=="up"){ // wajah (tidak terlihat kalau menghadap belakang)
+    const ex=player.dir==="left"?-2.5:player.dir==="right"?2.5:0;
+    ctx.fillStyle="#1a1a1a";
+    ctx.beginPath();ctx.arc(x+ex-2.4,y-38+bob,1.15,0,7);ctx.fill();
+    ctx.beginPath();ctx.arc(x+ex+2.4,y-38+bob,1.15,0,7);ctx.fill();
+  }
+  // lentera saat gelap
+  if(dl<0.5){
+    const lx=x+11+swing,ly=y-16+bob;
+    const g=ctx.createRadialGradient(lx,ly,2,lx,ly,64);
+    g.addColorStop(0,"rgba(255,209,102,.5)");g.addColorStop(1,"rgba(255,209,102,0)");
+    ctx.fillStyle=g;ctx.beginPath();ctx.arc(lx,ly,64,0,7);ctx.fill();
+    ctx.strokeStyle="#5b4a22";ctx.lineWidth=1.6;
+    ctx.strokeRect(lx-3.5,ly-4.5,7,9);
+    ctx.fillStyle="#ffd166";ctx.fillRect(lx-2,ly-3,4,6);
+  }
+  // gelembung prompt [E]
+  if(nearSpot&&!$("#modal").classList.contains("open")){
+    const c=nearSpot.circle?{x:nearSpot.circle.x,y:nearSpot.circle.y-nearSpot.circle.r-16}
+      :{x:nearSpot.rect.x+nearSpot.rect.w/2,y:nearSpot.rect.y-12};
+    const label="[E] "+nearSpot.name.split("—")[0].trim();
+    ctx.font="bold 10px "+getComputedStyle(document.body).fontFamily;
+    const tw=ctx.measureText(label).width;
+    ctx.fillStyle="rgba(8,12,26,.92)";ctx.strokeStyle="#2de2e6";ctx.lineWidth=1.2;
+    ctx.beginPath();ctx.roundRect(c.x-tw/2-8,c.y-11,tw+16,20,6);ctx.fill();ctx.stroke();
+    ctx.beginPath();ctx.moveTo(c.x-4,c.y+9);ctx.lineTo(c.x+4,c.y+9);ctx.lineTo(c.x,c.y+14);ctx.closePath();
+    ctx.fillStyle="rgba(8,12,26,.92)";ctx.fill();
+    ctx.fillStyle="#2de2e6";ctx.textAlign="center";ctx.fillText(label,c.x,c.y+3);ctx.textAlign="left";
+  }
+}
+function interactNear(){
+  if($("#modal").classList.contains("open"))return;
+  if(!nearSpot)return;
+  sfx.click();
+  if(nearSpot.panel){openPanel(nearSpot.panel);return;}
+  // posisi objek di layar: transformasi dunia -> CSS px
+  const c=nearSpot.circle?{x:nearSpot.circle.x,y:nearSpot.circle.y}
+    :{x:nearSpot.rect.x+nearSpot.rect.w/2,y:nearSpot.rect.y+nearSpot.rect.h/2};
+  const dpr=window.devicePixelRatio||1;
+  const sx=clamp((c.x*view.s+view.ox)/dpr,8,innerWidth-260);
+  const sy=clamp((c.y*view.s+view.oy)/dpr,8,innerHeight-230);
+  showCard(nearSpot,sx,sy);
+}
 
 // hotspot dunia
 const HOTSPOTS=[
@@ -783,6 +921,9 @@ function drawScene(dt){
     }
   }
 
+  // ---- karakter pemain ----
+  drawPlayer(ctx,dl);
+
   // ---- hover outline ----
   if(hoverSpot){
     const hs=hoverSpot.rect||hoverSpot.circle;
@@ -833,7 +974,8 @@ function drawHouse(ctx,dl,pw,vals){
     {x:1380,y:500,tier:1000,type:"kitchen"},
   ];
   for(const w of windows){
-    const on=pw>=w.tier;
+    const ha=haWindowState(w.type);
+    const on=ha!=null?ha==="on":pw>=w.tier;
     ctx.fillStyle="#151b29";ctx.fillRect(w.x,w.y,90,80);
     if(on){
       const g=ctx.createLinearGradient(w.x,w.y,w.x,w.y+80);
@@ -1131,7 +1273,7 @@ function drawHeatmap(cv,daysArr){
 }
 
 // ---------- panel ----------
-const PANELS={stats:"📊 STATISTIK & BIAYA",token:"🔋 TOKEN LISTRIK PRABAYAR",badges:"🏆 LENCANA (ACHIEVEMENTS)",tt:"⏱ PERJALANAN WAKTU",help:"❓ BANTUAN"};
+const PANELS={stats:"📊 STATISTIK & BIAYA",token:"🔋 TOKEN LISTRIK PRABAYAR",smart:"🏠 SMART HOME — KONDISI RUMAH",badges:"🏆 LENCANA (ACHIEVEMENTS)",tt:"⏱ PERJALANAN WAKTU",help:"❓ BANTUAN"};
 let openName=null;
 function closePanel(){
   $("#modal").classList.remove("open");
@@ -1154,6 +1296,7 @@ async function openPanel(name){
   try{
     if(name==="stats")await panelStats(body);
     else if(name==="token")await panelToken(body);
+    else if(name==="smart")await panelSmart(body);
     else if(name==="badges")await panelBadges(body);
     else if(name==="tt")await panelTT(body);
     else if(name==="help")panelHelp(body);
@@ -1280,6 +1423,89 @@ async function panelToken(body){
   bindTok("inpSet","btnSet","set","set",true);
 }
 
+// ---- panel: smart home / kondisi rumah ----
+const HA_ICON={light:"💡",switch:"🔌",fan:"🌀",media_player:"📺",climate:"❄️",cover:"🪟"};
+const WIN_LABEL={lamp:"💡 Lampu",fan:"🌀 Kipas",tv:"📺 TV",ac:"❄️ AC",kitchen:"🍳 Dapur"};
+function roomStates(){
+  return Object.keys(WIN_LABEL).map(t=>{
+    const ha=haWindowState(t);
+    const pw=state.display.powerW;
+    const tier={lamp:25,fan:120,tv:300,ac:600,kitchen:1000}[t];
+    return {label:WIN_LABEL[t],on:ha?ha==="on":pw>=tier,src:ha?"HA":"estimasi"};
+  });
+}
+async function panelSmart(body){
+  if(!state.ha)await pollHA().catch(()=>{});
+  renderSmart(body);
+}
+function panelSmartRefresh(){
+  const body=$("#mbody");
+  if(openName==="smart"&&$("#modal").classList.contains("open")&&!body.querySelector("#smartList"))return;
+  if(openName==="smart")renderSmart(body,true);
+}
+function renderSmart(body,preserveMsg){
+  const msg=preserveMsg?($("#smartMsg")?.innerHTML||""):"";
+  const ha=state.ha;
+  const rooms=roomStates().map(r=>
+    `<div class="tile"><div class="tl">${r.label.toUpperCase()}</div>
+     <div class="tv" style="font-size:15px;color:${r.on?"#3ddc84":"#5c6f96"}">${r.on?"NYALA":"MATI"}</div>
+     <div class="ts">sumber: ${r.src==="HA"?"Home Assistant":"estimasi daya"}</div></div>`).join("");
+  let deviceHtml="";
+  if(ha?.connected&&ha.entities?.length){
+    deviceHtml='<div id="smartList" class="badges" style="margin-top:12px">'+ha.entities.map(e=>{
+      const on=e.state==="on";
+      const avail=e.state!=="unavailable"&&e.state!=="unknown";
+      const stLabel=avail?(on?"NYALA":"MATI"):e.state.toUpperCase();
+      return `<div class="badge ${on?"unlocked":""}">
+        <div class="bic">${HA_ICON[e.domain]||"🏠"}</div>
+        <div style="flex:1;min-width:0"><div class="bn">${esc(e.name)}</div>
+        <div class="bd">${esc(e.entity_id)} · <b style="color:${on?"#3ddc84":"#5c6f96"}">${stLabel}</b></div></div>
+        <button class="mini" data-eid="${esc(e.entity_id)}" ${avail?"":"disabled"}>TOGGLE</button></div>`;
+    }).join("")+"</div>";
+  }
+  body.innerHTML=`
+    <div style="color:var(--mut);font-size:11px;margin-bottom:10px">
+      Kondisi perangkat rumah — jendela di dunia game menyala mengikuti status di sini.
+      ${ha?.connected?'Sumber: <b style="color:var(--ok)">Home Assistant</b> ('+esc(ha.url)+")":'Sumber: <b style="color:var(--wn)">estimasi dari daya</b> — Hubungkan HA untuk status asli.'}</div>
+    <div class="tiles">${rooms}</div>
+    ${ha?.connected?(ha.entities?.length?deviceHtml:'<div class="warnnote">Tidak ada entitas light/switch/fan/media_player/climate/cover di HA ini.</div>'):haSetupHtml(ha)}
+    <div id="smartMsg" style="margin-top:8px">${msg}</div>`;
+  body.querySelectorAll("[data-eid]").forEach(b=>b.addEventListener("click",()=>haToggle(b.dataset.eid,b)));
+}
+function haSetupHtml(ha){
+  const err=ha?.error||"tidak diketahui";
+  if(/token/i.test(err)){
+    return `<div class="helpsec" style="border:1px dashed var(--am);padding:10px;border-radius:6px">
+      <h4 style="color:var(--am)">⚙️ HUBUNGKAN HOME ASSISTANT (1 menit)</h4>
+      <p>HA terdeteksi di <b style="color:var(--cy)">${esc(ha?.url||"")}</b> tapi belum ada token akses:</p>
+      <ol style="margin-left:18px;color:var(--mut);font-size:11px;line-height:1.8">
+        <li>Buka <b>${esc(ha?.url||"http://homeassistant.local:8123")}</b> di browser → login</li>
+        <li>Klik <b>profil</b> (kiri bawah / inisial namamu) → tab <b>Security</b></li>
+        <li>Cari <b>Long-Lived Access Tokens</b> → <b>Create Token</b> → salin</li>
+        <li>Edit <b>.env</b> di proyek ini: <kbd>HASS_TOKEN=token_tadi</kbd><br>
+            <span style="font-size:10px">(ada juga HA kedua di 192.168.1.66 — ubah HASS_URL jika perlu)</span></li>
+        <li>Jalankan <kbd>pm2 restart digital-twin</kbd></li>
+      </ol></div>`;
+  }
+  return `<div class="warnnote">Home Assistant tidak terjangkau di ${esc(ha?.url||"—")}: ${esc(err)}.<br>
+    Cek alamat/port HA, lalu <kbd>pm2 restart digital-twin</kbd>.</div>`;
+}
+async function haToggle(eid,btn){
+  btn.disabled=true;btn.textContent="…";
+  try{
+    const r=await fetch("/api/ha/toggle",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({entity_id:eid})});
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok)throw new Error(j.error||("HTTP "+r.status));
+    sfx.ok();logMsg("info","🏠",`Toggle <b>${esc(eid)}</b> via Home Assistant`);
+    await pollHA();
+    if(openName==="smart")renderSmart($("#mbody"));
+  }catch(e){
+    btn.disabled=false;btn.textContent="TOGGLE";
+    const m=$("#smartMsg");
+    if(m)m.innerHTML=`<div class="warnnote">❌ Gagal toggle ${esc(eid)}: ${esc(e.message)}</div>`;
+  }
+}
+
 // ---- panel: badges ----
 async function panelBadges(body){
   await Promise.all([ensureHistory(24).catch(()=>{}),ensureHourly(31).catch(()=>{})]);
@@ -1354,8 +1580,10 @@ function panelHelp(body){
         <li><b>Orb 🔋</b>: sisa token prabayar — hijau/amber/merah sesuai perkiraan hari tersisa.</li>
         <li>Langit mengikuti jam WIB sungguhan (siang/malam, fajar, kunang-kunang 🌙).</li>
       </ul></div>
-    <div class="helpsec"><h4>🖱 INTERAKSI</h4>
-      <p>Klik <b>tiang</b> (tegangan), <b>trafo</b> (frekuensi), <b>meter</b> (daya), <b>rumah</b> (arus/beban), atau <b>orb</b> (token) untuk kartu detail + grafik mini. Tombol bawah: <kbd>1</kbd> statistik <kbd>2</kbd> token <kbd>3</kbd> lencana <kbd>4</kbd> perjalanan waktu <kbd>5</kbd> bantuan. <kbd>T</kbd>=time travel, <kbd>M</kbd>=suara, <kbd>Esc</kbd>=tutup.</p></div>
+    <div class="helpsec"><h4>🎮 KARAKTER &amp; INTERAKSI</h4>
+      <p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> atau panah = berjalan, tahan <kbd>Shift</kbd> = lari. Dekati objek lalu tekan <kbd>E</kbd> untuk memeriksa (kartu metrik + grafik mini). Klik langsung juga bisa. Malam hari karakter membawa lentera. Tombol panel: <kbd>1</kbd> statistik <kbd>2</kbd> token <kbd>3</kbd> smart home <kbd>4</kbd> lencana <kbd>5</kbd> perjalanan waktu <kbd>6</kbd> bantuan. <kbd>T</kbd>=time travel, <kbd>M</kbd>=suara, <kbd>Esc</kbd>=tutup.</p></div>
+    <div class="helpsec"><h4>🏠 SMART HOME (HOME ASSISTANT)</h4>
+      <p>Kondisi lampu/kipas/TV/AC/dapur tampil di jendela rumah. Tanpa HA: estimasi dari daya. Dengan HA (panel <b>🏠 Smart Home</b> atau chip <b>HA</b> di atas): status perangkat asli + tombol TOGGLE untuk menyalakan/mematikan langsung dari twin. Butuh <b>long-lived access token</b> dari profil HA, isi di <code>.env</code> lalu <code>pm2 restart digital-twin</code>.</p></div>
     <div class="helpsec"><h4>⚡ SEBERGUNA APA?</h4>
       <ul style="margin-left:16px">
         <li>Pantau tegangan/frekuensi — deteksi <i>sag/swell</i> PLN lewat Mission Log.</li>
@@ -1371,12 +1599,25 @@ function panelHelp(body){
 addEventListener("keydown",e=>{
   if(e.target.tagName==="INPUT")return;
   const k=e.key.toLowerCase();
+  const uiOpen=$("#modal").classList.contains("open");
+  // gerak: WASD / panah
+  if(["w","a","s","d","arrowup","arrowdown","arrowleft","arrowright","shift"].includes(k)){
+    keys[k]=true;
+    if(!uiOpen&&k.startsWith("arrow"))e.preventDefault(); // cegah scroll modal
+    return;
+  }
+  if(k==="e"&&!uiOpen){interactNear();return;}
   if(k==="escape"){closePanel();$("#card").style.display="none";cardOpen=null;}
   if(k==="m")toggleSound();
   if(k==="t"){openName==="tt"?closePanel():openPanel("tt");}
-  const map={"1":"stats","2":"token","3":"badges","4":"tt","5":"help"};
+  const map={"1":"stats","2":"token","3":"badges","4":"tt","5":"help","6":"smart"};
   if(map[k])openPanel(map[k]);
 });
+addEventListener("keyup",e=>{
+  const k=e.key.toLowerCase();
+  if(k in keys)keys[k]=false;
+});
+addEventListener("blur",()=>{for(const k in keys)keys[k]=false;});
 
 // ---------- sound toggle ----------
 function toggleSound(){
@@ -1386,12 +1627,14 @@ function toggleSound(){
   if(state.sound)sfx.ok();
 }
 $("#btnSound").addEventListener("click",toggleSound);
+$("#haChip").addEventListener("click",()=>openPanel("smart"));
 if(state.sound)$("#btnSound").textContent="🔊";
 
 // ---------- main loop ----------
 let lastT=performance.now();
 function loop(now){
   const dt=clamp((now-lastT)/1000,0,0.1);lastT=now;
+  updatePlayer(dt);
   // nilai tampilan (halus)
   const v=currentVals();
   if(v){
@@ -1425,6 +1668,7 @@ resizeScene();
 renderGauges();
 updateChips();
 connectSSE();
+pollHA();setInterval(pollHA,5000);
 refreshSummary().then(()=>{updateBrief();checkBadges();hideLoading();});
 setTimeout(hideLoading,6000); // fallback: dunia tetap tampil walau broker sibuk
 setInterval(()=>{refreshSummary();},60e3);

@@ -284,6 +284,79 @@ app.post("/api/token/set", async (req, res) => {
     }
 });
 
+// ---- Home Assistant (opsional, via REST API) ----
+// Set HASS_URL & HASS_TOKEN di .env (long-lived access token dari profil HA).
+const HA_URL = (process.env.HASS_URL || "http://192.168.1.65:8123").replace(/\/+$/, "");
+const HA_TOKEN = process.env.HASS_TOKEN || "";
+const haCache = { states: null, at: 0, connected: null, checkedAt: 0, error: null };
+const HA_DOMAINS = new Set(["light", "switch", "fan", "media_player", "climate", "cover"]);
+
+async function haFetch(path, opts = {}, timeoutMs = 4000) {
+    const r = await fetch(`${HA_URL}${path}`, {
+        ...opts,
+        headers: { Authorization: `Bearer ${HA_TOKEN}`, "Content-Type": "application/json", ...(opts.headers || {}) },
+        signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (r.status === 401) { const e = new Error("token ditolak (401)"); e.code = 401; throw e; }
+    if (!r.ok) throw new Error(`HA HTTP ${r.status}`);
+    return r.json();
+}
+
+async function haCheck() {
+    if (!HA_TOKEN) { haCache.connected = false; haCache.error = "HASS_TOKEN belum diisi di .env"; haCache.checkedAt = Date.now(); return; }
+    try { await haFetch("/api/"); haCache.connected = true; haCache.error = null; }
+    catch (e) { haCache.connected = false; haCache.error = e.message; }
+    haCache.checkedAt = Date.now();
+}
+
+app.get("/api/ha/status", async (req, res) => {
+    if (Date.now() - haCache.checkedAt > 30000) await haCheck();
+    res.json({ url: HA_URL, has_token: !!HA_TOKEN, connected: haCache.connected, error: haCache.error });
+});
+
+app.get("/api/ha/states", async (req, res) => {
+    if (!HA_TOKEN) {
+        return res.json({ available: true, connected: false, url: HA_URL, error: haCache.error, entities: [] });
+    }
+    if (haCache.states && Date.now() - haCache.at < 3000) {
+        return res.json({ available: true, connected: true, url: HA_URL, entities: haCache.states });
+    }
+    try {
+        const all = await haFetch("/api/states", {}, 6000);
+        haCache.states = all
+            .filter((e) => HA_DOMAINS.has(e.entity_id.split(".")[0]))
+            .map((e) => ({
+                entity_id: e.entity_id,
+                name: e.attributes.friendly_name || e.entity_id,
+                state: e.state,
+                domain: e.entity_id.split(".")[0],
+            }))
+            .sort((a, b) => a.name.localeCompare(b.name));
+        haCache.at = Date.now();
+        haCache.connected = true; haCache.error = null; haCache.checkedAt = Date.now();
+        res.json({ available: true, connected: true, url: HA_URL, entities: haCache.states });
+    } catch (e) {
+        haCache.connected = false; haCache.error = e.message; haCache.checkedAt = Date.now();
+        res.json({ available: true, connected: false, url: HA_URL, error: haCache.error, entities: [] });
+    }
+});
+
+app.post("/api/ha/toggle", async (req, res) => {
+    const eid = String(req.body?.entity_id || "");
+    if (!HA_TOKEN) return res.status(400).json({ error: haCache.error || "HASS_TOKEN belum diisi" });
+    const domain = eid.split(".")[0];
+    if (!HA_DOMAINS.has(domain)) return res.status(400).json({ error: "domain tidak didukung: " + domain });
+    try {
+        await haFetch(`/api/services/${domain}/toggle`, { method: "POST", body: JSON.stringify({ entity_id: eid }) }, 6000);
+        haCache.at = 0; // paksa refresh state
+        res.json({ ok: true });
+    } catch (e) {
+        res.status(502).json({ error: e.message });
+    }
+});
+
+haCheck(); // cek awal (non-blocking)
+
 app.get("/api/health", (req, res) => {
     res.json({ ok: true, mqtt: mqttConnected ? "connected" : "reconnecting", sse_clients: sseClients.length });
 });
