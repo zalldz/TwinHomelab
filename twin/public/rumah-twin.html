@@ -968,15 +968,15 @@ $("#gloss").innerHTML = [
 // Denah sesuai skema user (screenshot 27 Okt 2026): jalan di z=0,
 // kolom kiri teras→RT→dapur, kolom kanan carport→kamar1→KM1→kamar2.
 // Tervalidasi: 8 ruangan, total 60 m².
-const ROOMS = [
-  { id:"teras",   n:"TERAS",      d:"3×3",     x1:0,z1:0, x2:3,z2:3,   c:0x333f6b },
-  { id:"carport", n:"CARPORT",    d:"3×3",     x1:3,z1:0, x2:6,z2:3,   c:0x27304f },
-  { id:"rt",      n:"RUANG TAMU", d:"3×3,5",   x1:0,z1:3, x2:3,z2:6.5, c:0x2f4a5e, win:"rt" },
-  { id:"kamar1",  n:"KAMAR 1",    d:"3×2,5",   x1:3,z1:3, x2:6,z2:5.5, c:0x6b5e35, win:"kamar1" },
-  { id:"km1",     n:"KM 1",       d:"3×1",     x1:3,z1:5.5,x2:6,z2:6.5, c:0x46566b },
-  { id:"kamar2",  n:"KAMAR 2",    d:"3×3,5",   x1:3,z1:6.5,x2:6,z2:10,  c:0x54436b, win:"kamar2" },
-  { id:"dapur",   n:"DAPUR",      d:"3×3,5",   x1:0,z1:6.5,x2:3,z2:10,  c:0x345846, win:"dapur" },
-  { id:"km2",     n:"KM 2",       d:"1,5×0,5", x1:0,z1:9.5,x2:1.5,z2:10, c:0x46566b },
+const ROOMS = [ // dicerminkan sumbu X (x -> 6-x) sesuai rumah asli
+  { id:"teras",   n:"TERAS",      d:"3×3",     x1:3,z1:0, x2:6,z2:3,   c:0x333f6b },
+  { id:"carport", n:"CARPORT",    d:"3×3",     x1:0,z1:0, x2:3,z2:3,   c:0x27304f },
+  { id:"rt",      n:"RUANG TAMU", d:"3×3,5",   x1:3,z1:3, x2:6,z2:6.5, c:0x2f4a5e, win:"rt" },
+  { id:"kamar1",  n:"KAMAR 1",    d:"3×2,5",   x1:0,z1:3, x2:3,z2:5.5, c:0x6b5e35, win:"kamar1" },
+  { id:"km1",     n:"KM 1",       d:"3×1",     x1:0,z1:5.5,x2:3,z2:6.5, c:0x46566b },
+  { id:"kamar2",  n:"KAMAR 2",    d:"3×3,5",   x1:0,z1:6.5,x2:3,z2:10,  c:0x54436b, win:"kamar2" },
+  { id:"dapur",   n:"DAPUR",      d:"3×3,5",   x1:3,z1:6.5,x2:6,z2:10,  c:0x345846, win:"dapur" },
+  { id:"km2",     n:"KM 2",       d:"1,5×0,5", x1:4.5,z1:9.5,x2:6,z2:10, c:0x46566b },
 ];
 const CX = 3, CZ = 5, T = 0.15;
 const mount = $("#mount");
@@ -1058,14 +1058,14 @@ for (const [x, z, w, d] of [[1.5,3,0.8,0.3],[3,4,0.3,0.8],[3,6,0.3,0.6],[3,8,0.3
 }
 
 // dinding
-const WALLS = [
-  // eksterior: belakang, kiri, kanan, fasade RT (pintu 1.1..1.9), carport|kamar1
-  ["z",10,0,6,0],["x",0,0,10,0],["x",6,0,10,0],["z",3,0,1.1,0],["z",3,1.9,3,0],["z",3,3,6,0],
+const WALLS = [ // dicerminkan sumbu X (x -> 6-x)
+  // eksterior: belakang, kanan, kiri, fasade RT (pintu 4.1..4.9), kamar1|carport
+  ["z",10,0,6,0],["x",6,0,10,0],["x",0,0,10,0],["z",3,4.9,6,0],["z",3,3,4.1,0],["z",3,0,3,0],
   // x=3: pintu kamar1 3.6..4.4, KM1 5.7..6.3, kamar2 7.6..8.4
   ["x",3,3,3.6,1],["x",3,4.4,5.7,1],["x",3,6.3,7.6,1],["x",3,8.4,10,1],
-  // RT|dapur (pintu 1.1..1.9), kamar1|KM1, KM1|kamar2, dinding KM 2
-  ["z",6.5,0,1.1,1],["z",6.5,1.9,3,1],["z",5.5,3,6,1],["z",6.5,3,6,1],
-  ["z",9.5,0,0.4,1],["z",9.5,1.1,1.5,1],["x",1.5,9.5,10,1],
+  // RT|dapur (pintu 4.1..4.9), kamar1|KM1, KM1|kamar2, dinding KM 2
+  ["z",6.5,4.9,6,1],["z",6.5,3,4.1,1],["z",5.5,0,3,1],["z",6.5,0,3,1],
+  ["z",9.5,5.6,6,1],["z",9.5,4.5,4.9,1],["x",4.5,9.5,10,1],
 ];
 const wallGroup = new THREE.Group(); scene.add(wallGroup);
 const wallMatX = new THREE.MeshStandardMaterial({ color:0xd9dee8, roughness:0.85 });
@@ -1110,7 +1110,7 @@ $("#btnRoof").onclick = () => { roof.visible = !roof.visible; $("#btnRoof").text
 
 // jendela glow + lampu ruangan
 const winGroup = new THREE.Group(); scene.add(winGroup);
-const WINS = [["rt","x",0,4,5.5],["dapur","x",0,7.5,9],["dapur","z",10,1.8,2.8],["kamar1","x",6,3.7,4.8],["kamar2","x",6,7.5,9]];
+const WINS = [["rt","x",6,4,5.5],["dapur","x",6,7.5,9],["dapur","z",10,3.2,4.2],["kamar1","x",0,3.7,4.8],["kamar2","x",0,7.5,9]];
 const winMats = {};
 for (const [key, ax, p, a1, a2] of WINS) {
   const len = a2 - a1, c = (a1 + a2)/2;
@@ -1161,26 +1161,26 @@ function box(x, z, w, d, h, color, y = 0) {
   m.position.set(x - CX, y + h/2, z - CZ); m.castShadow = m.receiveShadow = true;
   furn.add(m); return m;
 }
-// mobil di carport (kanan depan)
-box(4.5,1.5,1.7,3.6,0.55,0x9aa3b5); box(4.5,1.2,1.5,1.8,0.45,0x8a93a8,0.55);
+// mobil di carport (kiri depan)
+box(1.5,1.5,1.7,3.6,0.55,0x9aa3b5); box(1.5,1.2,1.5,1.8,0.45,0x8a93a8,0.55);
 // teras: kursi + meja kecil
-box(0.6,0.7,0.5,0.5,0.45,0x7a5230); box(2.4,0.7,0.5,0.5,0.45,0x7a5230); box(1.5,0.8,0.55,0.55,0.4,0x5e4023);
-// ruang tamu: sofa L + meja + TV di dinding kanan
-box(0.5,4.8,0.8,1.9,0.5,0x3d4f7a); box(1.7,6.05,1.9,0.8,0.5,0x3d4f7a); box(1.5,4.8,0.7,1.2,0.35,0x5e4023); box(2.88,4.6,0.12,1.4,0.75,0x11131f);
+box(5.4,0.7,0.5,0.5,0.45,0x7a5230); box(3.6,0.7,0.5,0.5,0.45,0x7a5230); box(4.5,0.8,0.55,0.55,0.4,0x5e4023);
+// ruang tamu: sofa L + meja + TV di dinding kiri
+box(5.5,4.8,0.8,1.9,0.5,0x3d4f7a); box(4.3,6.05,1.9,0.8,0.5,0x3d4f7a); box(4.5,4.8,0.7,1.2,0.35,0x5e4023); box(3.12,4.6,0.12,1.4,0.75,0x11131f);
 // kamar 1: kasur + lemari
-box(4.2,4.3,1.2,1.9,0.45,0x8a6d9e); box(5.65,3.4,0.5,1.2,1.8,0x4a3d5e);
+box(1.8,4.3,1.2,1.9,0.45,0x8a6d9e); box(0.35,3.4,0.5,1.2,1.8,0x4a3d5e);
 // kamar 2: kasur + lemari + meja belajar
-box(4.2,8.6,1.2,1.9,0.45,0x9e8a6d); box(5.65,9.4,0.5,1.0,1.8,0x4a3d5e); box(3.5,7.1,0.5,1.2,0.75,0x5e4023);
-// dapur: meja sepanjang dinding kiri + kulkas
-box(0.4,8,0.7,2.6,0.85,0x6e7686); box(2.55,9.4,0.6,0.6,0.9,0x3a3f4a,0.85);
+box(1.8,8.6,1.2,1.9,0.45,0x9e8a6d); box(0.35,9.4,0.5,1.0,1.8,0x4a3d5e); box(2.5,7.1,0.5,1.2,0.75,0x5e4023);
+// dapur: meja sepanjang dinding kanan + kulkas
+box(5.6,8,0.7,2.6,0.85,0x6e7686); box(3.45,9.4,0.6,0.6,0.9,0x3a3f4a,0.85);
 // KM 1: kloset + bak mandi; KM 2: shower
-box(5.5,6.15,0.4,0.6,0.4,0xe8e8ee); box(3.6,6.1,0.6,0.4,0.3,0xbfd8e8); box(0.75,9.72,0.5,0.3,0.3,0xbfd8e8);
-// kibox meter PLN di dinding depan dekat pintu
+box(0.5,6.15,0.4,0.6,0.4,0xe8e8ee); box(2.4,6.1,0.6,0.4,0.3,0xbfd8e8); box(5.25,9.72,0.5,0.3,0.3,0xbfd8e8);
+// kotak meter PLN di dinding depan dekat pintu
 const meterBox = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.5, 0.16),
   new THREE.MeshStandardMaterial({ color:0xe8e4d8, roughness:0.5 }));
-meterBox.position.set(2.3 - CX, 1.35, 3 - T/2 - 0.09); meterBox.castShadow = true; scene.add(meterBox);
+meterBox.position.set(3.7 - CX, 1.35, 3 - T/2 - 0.09); meterBox.castShadow = true; scene.add(meterBox);
 const meterLed = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 8), new THREE.MeshBasicMaterial({ color:0xdc2626 }));
-meterLed.position.set(2.3 - CX + 0.1, 1.5, 3 - T/2 - 0.18); scene.add(meterLed);
+meterLed.position.set(3.7 - CX + 0.1, 1.5, 3 - T/2 - 0.18); scene.add(meterLed);
 
 // label ruangan
 function makeLabel(text, color = "#dfe6ff", px = 15, sub = null) {
@@ -1206,12 +1206,12 @@ for (const r of ROOMS) {
   scene.add(lbl);
 }
 const lblEye = makeLabel("pandangan tembus: pintu → dapur", "#7dd3fc", 11);
-lblEye.position.set(1.5 - CX, 0.5, 6.25 - CZ); lblEye.scale.multiplyScalar(0.85); scene.add(lblEye);
+lblEye.position.set(4.5 - CX, 0.5, 6.25 - CZ); lblEye.scale.multiplyScalar(0.85); scene.add(lblEye);
 
 // aliran energi: titik biru dari meter ke ruangan aktif
 const flows = [];
 {
-  const meterPos = new THREE.Vector3(1.5 - CX, 0.14, 3 - CZ);
+  const meterPos = new THREE.Vector3(3.7 - CX, 0.14, 3 - CZ);
   for (const key of ["teras","rt","km1","kamar1","dapur","kamar2"]) {
     const r = ROOMS.find(v => v.id === key);
     const to = new THREE.Vector3((r.x1 + r.x2)/2 - CX, 0.14, (r.z1 + r.z2)/2 - CZ);
@@ -1258,20 +1258,20 @@ function makePerson(color) {
   scene.add(g);
   return { g, legL, legR, bubble:null, st:{ i:0, wait:0 } };
 }
-// rute melewati bukaan pintu (selaras dgn WALLS): pintu depan x1.1-1.9,
-// dapur x1.1-1.9 @z6.5, kamar1 z3.6-4.4, KM1 z5.7-6.3, kamar2 z7.6-8.4 (x=3)
-const ROUTE_A = [
-  { p:[4.5,1.0] }, { p:[2.4,1.0] }, { p:[1.5,1.4], act:"teras" }, { p:[1.5,2.6] }, { p:[1.5,3.5] },
-  { p:[1.5,4.7], act:"rt" }, { p:[1.5,6.0] }, { p:[1.5,7.0] }, { p:[1.5,8.3], act:"dapur" },
-  { p:[2.7,8.0] }, { p:[4.5,8.3], act:"kamar2" }, { p:[2.7,8.0] }, { p:[1.5,8.0] },
-  { p:[1.5,6.0] }, { p:[2.7,6.0] }, { p:[4.5,6.0], act:"km1" }, { p:[2.7,6.0] },
-  { p:[2.7,4.0] }, { p:[4.5,4.3], act:"kamar1" }, { p:[2.7,4.0] },
-  { p:[1.5,4.7] }, { p:[1.5,2.6] }, { p:[1.5,1.0] }, { p:[2.0,0.4] },
+// rute melewati bukaan pintu (selaras dgn WALLS): pintu depan x4.1-4.9,
+// dapur x4.1-4.9 @z6.5, kamar1 z3.6-4.4, KM1 z5.7-6.3, kamar2 z7.6-8.4 (x=3)
+const ROUTE_A = [ // dicerminkan sumbu X
+  { p:[1.5,1.0] }, { p:[3.6,1.0] }, { p:[4.5,1.4], act:"teras" }, { p:[4.5,2.6] }, { p:[4.5,3.5] },
+  { p:[4.5,4.7], act:"rt" }, { p:[4.5,6.0] }, { p:[4.5,7.0] }, { p:[4.5,8.3], act:"dapur" },
+  { p:[3.3,8.0] }, { p:[1.5,8.3], act:"kamar2" }, { p:[3.3,8.0] }, { p:[4.5,8.0] },
+  { p:[4.5,6.0] }, { p:[3.3,6.0] }, { p:[1.5,6.0], act:"km1" }, { p:[3.3,6.0] },
+  { p:[3.3,4.0] }, { p:[1.5,4.3], act:"kamar1" }, { p:[3.3,4.0] },
+  { p:[4.5,4.7] }, { p:[4.5,2.6] }, { p:[4.5,1.0] }, { p:[4.0,0.4] },
 ];
-const ROUTE_B = [ { p:[2.3,2.4] }, { p:[1.2,1.4] }, { p:[2.3,0.8], act:"meter" } ];
+const ROUTE_B = [ { p:[3.7,2.4] }, { p:[4.8,1.4] }, { p:[3.7,0.8], act:"meter" } ];
 const personA = makePerson(0x0e6b6a), personB = makePerson(0xf2b705);
-personA.g.position.set(4.5 - CX, 0, 1.0 - CZ);
-personB.g.position.set(2.3 - CX, 0, 2.4 - CZ);
+personA.g.position.set(1.5 - CX, 0, 1.0 - CZ);
+personB.g.position.set(3.7 - CX, 0, 2.4 - CZ);
 function actText(act) {
   if (act === "meter") return `Meter PLN: ${fmt(curPower())} W`;
   return `${ACT_NAMES[act]}: ${fmt(roomW(act))} W`;
