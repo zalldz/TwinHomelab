@@ -164,10 +164,11 @@ step) sesuai ukuran tanah 6×10 m:
 | Ruang | Ukuran | Posisi |
 |-------|--------|--------|
 | Carport + Teras | 3×6 m | strip depan (carport kiri, teras kanan) |
-| Ruang Tamu → Dapur | 3×7 m tembus | kolom kanan — pintu depan langsung tembus ke dapur (garis sumbu pandang digambar) |
-| Kamar Depan | 3×2,5 m | kiri ruang tamu |
-| KM 1 | 1×1 m | sisi kiri (di kamar depan) |
-| Kamar | 3×3,5 m | kiri belakang |
+| Ruang Tamu → Dapur | 3×3,5 + 3×3,5 tembus | kolom kiri — pintu depan langsung tembus ke dapur (garis sumbu pandang digambar) |
+| Kamar 1 | 3×2,5 m | kanan, di atas carport |
+| KM 1 | 3×1 m | kanan tengah |
+| Kamar 2 | 3×3,5 m | kanan belakang |
+| KM 2 | 1,5×0,5 m | sudut belakang dapur |
 
 Fitur: mode dinding **POTONGAN/PENUH** (tombol / `M`), label ruangan + ukuran,
 mebel sederhana + mobil, langit ikut jam WIB, jendela & lampu ruangan menyala
