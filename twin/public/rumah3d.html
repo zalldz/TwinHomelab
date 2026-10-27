@@ -1,0 +1,409 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>POWER QUEST — DENAH RUMAH 3D</title>
+<style>
+:root{--bg:#0a0e27;--panel:#11163388;--acc:#2de2e6;--acc2:#ffd23f;--txt:#dfe6ff}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--txt);
+  font-family:"Segoe UI",system-ui,sans-serif}
+#c3d{position:fixed;inset:0;display:block}
+/* ---- HUD kiri: denah & legenda ---- */
+#hud{position:fixed;top:12px;left:12px;width:308px;max-height:calc(100% - 24px);
+  overflow:auto;background:var(--panel);border:1px solid #2de2e644;border-radius:12px;
+  padding:14px;backdrop-filter:blur(6px);z-index:5}
+#hud h1{font-size:15px;letter-spacing:2px;color:var(--acc)}
+#hud .sub{font-size:10px;color:#8b93c7;margin-bottom:8px}
+.rrow{display:flex;align-items:center;gap:8px;font-size:11.5px;padding:3px 0}
+.rrow .sw{width:13px;height:13px;border-radius:3px;border:1px solid #ffffff30;flex:none}
+.rrow .nm{flex:1}
+.rrow .dm{color:#8b93c7;font-variant-numeric:tabular-nums}
+#live{margin-top:10px;border-top:1px dashed #2de2e644;padding-top:10px;font-size:12px;line-height:1.7}
+#live b{color:var(--acc2);font-variant-numeric:tabular-nums}
+#hachip{font-size:11px;padding:2px 8px;border-radius:99px;border:1px solid #ffd23f66;color:var(--acc2)}
+/* ---- bar bawah ---- */
+#bar{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);display:flex;gap:10px;
+  z-index:5;flex-wrap:wrap;justify-content:center}
+#bar .b{background:#111633cc;border:1px solid #2de2e655;color:var(--txt);padding:9px 16px;
+  border-radius:10px;cursor:pointer;font-size:12.5px;letter-spacing:1px;text-decoration:none}
+#bar .b:hover{border-color:var(--acc);color:var(--acc)}
+#bar a.b{display:inline-flex;align-items:center}
+#hint{position:fixed;bottom:56px;left:50%;transform:translateX(-50%);font-size:11px;
+  color:#8b93c7;z-index:5;text-align:center;text-shadow:0 1px 3px #000}
+@media (max-width:720px){#hud{width:250px;font-size:11px}}
+</style>
+<script type="importmap">
+{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+}}
+</script>
+</head>
+<body>
+<canvas id="c3d"></canvas>
+
+<aside id="hud">
+  <h1>🏗 DENAH RUMAH 3D</h1>
+  <div class="sub">Tanah 6×10 m · teras+carport 3×6 m · RT tembus ke dapur 3×7 m</div>
+  <div id="legend"></div>
+  <div id="live">
+    ⚡ Daya: <b id="lW">—</b> W &nbsp; 🔌 <b id="lV">—</b> V<br>
+    🔋 Sisa token: <b id="lT">—</b> kWh &nbsp; <span id="hachip">HA: …</span>
+  </div>
+</aside>
+
+<div id="hint">🖱 seret: putar · scroll: zoom · klik-kanan: geser · <b>M</b>: ganti mode dinding</div>
+<div id="bar">
+  <button class="b" id="btnMode">🧱 MODE: POTONGAN</button>
+  <a class="b" href="/">⬅ KEMBALI KE GAME</a>
+</div>
+
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+
+// jeda opsional (?hold=detik) — menunda event load utk screenshot headless
+const holdS = new URLSearchParams(location.search).get("hold");
+if (holdS) await new Promise(r => setTimeout(r, Math.min(+holdS || 0, 30000)));
+
+// ==================== DENAH (satuan meter, y-denah -> z) ====================
+// Tanah 6x10: x 0..6, z 0(jalan)..10(belakang). Model digeser agar pusatnya (0,0).
+const ROOMS = [
+  { id:"carport", n:"CARPORT",      d:"3×3",   x1:0,z1:0, x2:3,z2:3,   c:0x27304f },
+  { id:"teras",   n:"TERAS",        d:"3×3",   x1:3,z1:0, x2:6,z2:3,   c:0x333f6b },
+  { id:"rt",      n:"RUANG TAMU",   d:"3×3,5", x1:3,z1:3, x2:6,z2:6.5, c:0x2f4a5e, win:"rt" },
+  { id:"dapur",   n:"DAPUR",        d:"3×3,5", x1:3,z1:6.5,x2:6,z2:10,  c:0x345846, win:"dapur" },
+  { id:"kdepan",  n:"KAMAR DEPAN",  d:"3×2,5", x1:0,z1:3, x2:3,z2:5.5, c:0x54436b, win:"kdepan" },
+  { id:"km1",     n:"KM 1",         d:"1×1",   x1:0,z1:5.5,x2:1,z2:6.5, c:0x46566b },
+  { id:"sisa",    n:"SISA / KORIDOR",d:"2×1",  x1:1,z1:5.5,x2:3,z2:6.5, c:0x232c49 },
+  { id:"kamar",   n:"KAMAR",        d:"3×3,5", x1:0,z1:6.5,x2:3,z2:10,  c:0x6b5e35, win:"kamar" },
+];
+const CX = 3, CZ = 5; // offset: posisi three = (x-CX, y, z-CZ)
+
+// ==================== SCENE DASAR ====================
+const canvas = document.getElementById("c3d");
+const renderer = new THREE.WebGLRenderer({ canvas, antialias:true });
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 200);
+camera.position.set(9.5, 10, 12);
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true; controls.maxPolarAngle = Math.PI * 0.49;
+controls.minDistance = 3; controls.maxDistance = 45;
+controls.target.set(0, 0, 0);
+
+// cahaya: hemi + matahari (shadow) — intensitas/warna diubah jam WIB
+const hemi = new THREE.HemisphereLight(0xbfd4ff, 0x1a2035, 0.9); scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xfff2d8, 1.6);
+sun.position.set(10, 14, -6); sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left:-12, right:12, top:12, bottom:-12, far:50 });
+sun.shadow.camera.updateProjectionMatrix();
+scene.add(sun);
+
+// tanah rumput + jalan
+scene.add(Object.assign(new THREE.Mesh(
+  new THREE.PlaneGeometry(80, 80),
+  new THREE.MeshStandardMaterial({ color:0x1d3322, roughness:1 })
+), { rotation:-Math.PI/2, position:new THREE.Vector3(0,-0.02,0), receiveShadow:true }));
+const road = new THREE.Mesh(new THREE.PlaneGeometry(40, 2.4),
+  new THREE.MeshStandardMaterial({ color:0x24242c, roughness:1 }));
+road.rotation.x = -Math.PI/2; road.position.set(0, -0.01, -(CZ + 1.2)); road.receiveShadow = true;
+scene.add(road);
+for (let i = -3; i <= 3; i++) { // garis putus jalan
+  const s = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.14),
+    new THREE.MeshBasicMaterial({ color:0xd8d8c0 }));
+  s.rotation.x = -Math.PI/2; s.position.set(i * 2.6, 0, -(CZ + 1.2)); scene.add(s);
+}
+
+// pagar batas tanah depan (x 0..6 di z=0)
+const fenceMat = new THREE.MeshStandardMaterial({ color:0x5a5f7a, roughness:0.8 });
+for (let i = 0; i < 12; i++) {
+  const p = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.55, 0.08), fenceMat);
+  p.position.set(-CX + 0.25 + i * 0.5, 0.275, -CZ); p.castShadow = true; scene.add(p);
+}
+const rail = new THREE.Mesh(new THREE.BoxGeometry(6, 0.07, 0.06), fenceMat);
+rail.position.set(0, 0.5, -CZ); scene.add(rail);
+
+// ==================== LANTAI RUANGAN ====================
+const floorMat = {};
+for (const r of ROOMS) {
+  const m = new THREE.Mesh(
+    new THREE.BoxGeometry(r.x2 - r.x1, 0.1, r.z2 - r.z1),
+    new THREE.MeshStandardMaterial({ color:r.c, roughness:0.9 })
+  );
+  m.position.set((r.x1 + r.x2)/2 - CX, 0.05, (r.z1 + r.z2)/2 - CZ);
+  m.receiveShadow = true;
+  scene.add(m);
+}
+// marka pintu (ambang) di lantai
+for (const [x, z, w, d] of [[4.6, 3, 0.8, 0.3], [3, 4.0, 0.3, 0.8], [3, 6.0, 0.3, 0.8], [3, 8.0, 0.3, 0.8], [1, 6.0, 0.3, 0.6]]) {
+  const t = new THREE.Mesh(new THREE.BoxGeometry(w, 0.11, d),
+    new THREE.MeshStandardMaterial({ color:0x8a5a2b, roughness:0.7 }));
+  t.position.set(x - CX, 0.06, z - CZ); scene.add(t);
+}
+
+// ==================== DINDING ====================
+const T = 0.15; // tebal dinding
+const wallGroup = new THREE.Group(); scene.add(wallGroup);
+const wallMatX = new THREE.MeshStandardMaterial({ color:0xd9dee8, roughness:0.85 });
+const wallMatIn = new THREE.MeshStandardMaterial({ color:0xb9bfd0, roughness:0.9 });
+// [sumbu, pos tetap, a1, a2, interior?]
+const WALLS = [
+  ["z", 10, 0, 6, 0],           // belakang
+  ["x", 0, 0, 10, 0],           // kiri
+  ["x", 6, 0, 10, 0],           // kanan
+  ["z", 3, 0, 4.2, 0],          // depan kiri (dari pagar ke kolom)
+  ["z", 3, 5.0, 6, 0],          // depan kanan (gap pintu 4.2..5.0)
+  ["x", 3, 3, 3.6, 1],          // pemisah kiri|RT, gap pintu2: 3.6..4.4, 5.6..6.4, 7.6..8.4
+  ["x", 3, 4.4, 5.6, 1],
+  ["x", 3, 6.4, 7.6, 1],
+  ["x", 3, 8.4, 10, 1],
+  ["z", 5.5, 0, 3, 1],          // bawah kamar depan
+  ["z", 6.5, 0, 3, 1],          // bawah KM1/kamar
+  ["x", 1, 5.5, 5.7, 1],        // dinding KM1 (gap pintu 5.7..6.3)
+  ["x", 1, 6.3, 6.5, 1],
+];
+const wallMeshes = [];
+for (const [ax, p, a1, a2, inner] of WALLS) {
+  const len = a2 - a1, c = (a1 + a2)/2;
+  const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1),
+    inner ? wallMatIn : wallMatX);
+  if (ax === "x") { m.scale.set(T, 1, len); m.position.set(p - CX, 0, c - CZ); }
+  else            { m.scale.set(len, 1, T); m.position.set(c - CX, 0, p - CZ); }
+  m.castShadow = m.receiveShadow = true;
+  m.userData = { inner };
+  wallGroup.add(m); wallMeshes.push(m);
+}
+// balok di atas pintu (mode penuh) — lubang tetap ada di mode rendah
+for (const [x, z, w] of [[4.6, 3, 0.8], [3, 4.0, 0.8], [3, 6.0, 0.8], [3, 8.0, 0.8], [1, 6.0, 0.6]]) {
+  const l = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), wallMatIn);
+  l.userData = { inner:false, lintel:true, x, z, w };
+  wallGroup.add(l); wallMeshes.push(l);
+}
+// MODE DINDING: potongan (rendah, lihat isi) <-> penuh
+const MODES = [
+  { n:"POTONGAN", ext:1.4, int:1.0, win:false },
+  { n:"PENUH",    ext:3.0, int:2.6, win:true  },
+];
+let mode = 0;
+function applyMode() {
+  const md = MODES[mode];
+  for (const m of wallMeshes) {
+    if (m.userData.lintel) {
+      const vis = md.win;
+      m.visible = vis;
+      if (vis) { m.scale.set(m.userData.w, 3 - md.int, T); m.position.set(m.userData.x - CX, (3 + md.int)/2, m.userData.z - CZ); }
+      continue;
+    }
+    const h = m.userData.inner ? md.int : md.ext;
+    m.scale.y = h; m.position.y = h/2;
+  }
+  winGroup.visible = md.win;
+  document.getElementById("btnMode").textContent = `🧱 MODE: ${md.n}`;
+}
+document.getElementById("btnMode").onclick = () => { mode = (mode + 1) % MODES.length; applyMode(); };
+addEventListener("keydown", e => { if (e.key === "m" || e.key === "M") { mode = (mode + 1) % MODES.length; applyMode(); } });
+
+// ==================== JENDELA (menyala ikut data nyata) ====================
+const winGroup = new THREE.Group(); scene.add(winGroup);
+// [ruang, sumbu dinding, pos tetap, a1, a2] — panel di kedua sisi dinding
+const WINS = [
+  ["rt",     "x", 6, 3.6, 5.6],
+  ["dapur",  "x", 6, 7.4, 9.2],
+  ["dapur",  "z", 10, 3.8, 5.2],
+  ["kdepan", "x", 0, 3.6, 5.0],
+  ["kamar",  "x", 0, 7.4, 9.0],
+];
+const winMats = {}; // winKey -> material (emissive)
+for (const [key, ax, p, a1, a2] of WINS) {
+  const len = a2 - a1, c = (a1 + a2)/2;
+  if (!winMats[key]) winMats[key] = new THREE.MeshStandardMaterial({
+    color:0x27354f, roughness:0.2, metalness:0.1, emissive:0xffe9a8, emissiveIntensity:0 });
+  for (const side of [-1, 1]) {
+    const w = new THREE.Mesh(new THREE.PlaneGeometry(ax === "x" ? len : 1.1, ax === "x" ? 1.1 : len), winMats[key]);
+    if (ax === "x") { w.position.set(p - CX + side * (T/2 + 0.012), 1.9, c - CZ); w.rotation.y = side > 0 ? Math.PI/2 : -Math.PI/2; }
+    else            { w.position.set(c - CX, 1.9, p - CZ + side * (T/2 + 0.012)); if (side < 0) w.rotation.y = Math.PI; }
+    winGroup.add(w);
+  }
+}
+
+// ==================== LAMPU RUANGAN (PointLight ikut jendela) ====================
+const roomLights = {};
+for (const key of ["rt", "dapur", "kdepan", "kamar"]) {
+  const r = ROOMS.find(v => v.id === key);
+  const pl = new THREE.PointLight(0xffe9a8, 0, 7, 2);
+  pl.position.set((r.x1 + r.x2)/2 - CX, 2.4, (r.z1 + r.z2)/2 - CZ);
+  scene.add(pl); roomLights[key] = pl;
+}
+
+// ==================== MEBEL SEDERHANA ====================
+const furn = new THREE.Group(); scene.add(furn);
+function box(x, z, w, d, h, color, y = 0) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d),
+    new THREE.MeshStandardMaterial({ color, roughness:0.75 }));
+  m.position.set(x - CX, y + h/2, z - CZ);
+  m.castShadow = m.receiveShadow = true;
+  furn.add(m); return m;
+}
+// mobil di carport
+box(1.5, 1.5, 1.7, 3.6, 0.55, 0x9aa3b5); box(1.5, 1.2, 1.5, 1.8, 0.45, 0x8a93a8, 0.55);
+// teras: kursi + meja kecil
+box(3.6, 0.6, 0.5, 0.5, 0.45, 0x7a5230); box(5.4, 0.6, 0.5, 0.5, 0.45, 0x7a5230); box(4.5, 0.7, 0.55, 0.55, 0.4, 0x5e4023);
+// ruang tamu: sofa L + meja + TV di dinding kanan
+box(4.0, 4.6, 0.8, 1.9, 0.5, 0x3d4f7a); box(3.35, 5.6, 1.9, 0.8, 0.5, 0x3d4f7a);
+box(4.6, 5.2, 0.7, 1.2, 0.35, 0x5e4023); box(5.9, 4.6, 0.12, 1.4, 0.75, 0x11131f);
+// dapur: meja sepanjang dinding kanan + kulkas
+box(5.6, 8.0, 0.7, 3.0, 0.85, 0x6e7686); box(4.3, 6.9, 0.6, 0.6, 0.9, 0x3a3f4a, 0.85);
+// kamar depan: kasur + lemari
+box(1.0, 4.3, 1.2, 1.9, 0.45, 0x8a6d9e); box(2.8, 3.3, 0.5, 1.6, 1.8, 0x4a3d5e);
+// kamar: kasur + meja belajar
+box(0.9, 8.6, 1.2, 1.9, 0.45, 0x9e8a6d); box(2.7, 9.5, 0.5, 1.4, 0.75, 0x5e4023);
+// KM1: kloset + bak mandi
+box(0.35, 5.85, 0.4, 0.6, 0.4, 0xe8e8ee); box(0.3, 6.35, 0.5, 0.25, 0.35, 0xbfd8e8);
+
+// ==================== GARIS PANDANG TEMBUS (pintu -> dapur) ====================
+{
+  const g = new THREE.BufferGeometry().setFromPoints([
+    new THREE.Vector3(4.6 - CX, 0.12, 3 - CZ), new THREE.Vector3(4.6 - CX, 0.12, 10 - CZ) ]);
+  const line = new THREE.Line(g, new THREE.LineDashedMaterial({
+    color:0x2de2e6, dashSize:0.25, gapSize:0.18, transparent:true, opacity:0.85 }));
+  line.computeLineDistances(); scene.add(line);
+  const lbl = makeLabel("sumbu pandang tembus: pintu → ruang tamu → dapur", "#2de2e6", 11);
+  lbl.position.set(4.6 - CX, 0.5, 6.5 - CZ); lbl.scale.multiplyScalar(0.85); scene.add(lbl);
+}
+
+// ==================== LABEL RUANGAN (sprite) ====================
+function makeLabel(text, color = "#dfe6ff", px = 15, sub = null) {
+  const pad = 14, cv = document.createElement("canvas"), c2 = cv.getContext("2d");
+  const f = `${px}px "Segoe UI", sans-serif`;
+  c2.font = f; const w = Math.ceil(c2.measureText(text).width) + pad * 2;
+  let h = px + pad * 2;
+  if (sub) { c2.font = `${Math.round(px * 0.68)}px "Segoe UI", sans-serif`; h += Math.round(px * 0.8); }
+  cv.width = w; cv.height = h;
+  c2.fillStyle = "rgba(10,14,39,0.82)";
+  c2.beginPath(); c2.roundRect(1, 1, w - 2, h - 2, 9); c2.fill();
+  c2.strokeStyle = color + "66"; c2.stroke();
+  c2.font = f; c2.fillStyle = color; c2.textAlign = "center"; c2.textBaseline = "middle";
+  c2.fillText(text, w/2, sub ? pad + px/2 : h/2);
+  if (sub) {
+    c2.font = `${Math.round(px * 0.68)}px "Segoe UI", sans-serif`; c2.fillStyle = "#8b93c7";
+    c2.fillText(sub, w/2, pad + px + Math.round(px * 0.45));
+  }
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map:new THREE.CanvasTexture(cv), depthTest:false, transparent:true }));
+  sp.scale.set(w/90, h/90, 1);
+  return sp;
+}
+for (const r of ROOMS) {
+  const lbl = makeLabel(r.n, "#dfe6ff", 15, r.d + " m");
+  lbl.position.set((r.x1 + r.x2)/2 - CX, 1.05, (r.z1 + r.z2)/2 - CZ);
+  scene.add(lbl);
+}
+// label khusus gabungan
+const lblRT = makeLabel("RT + DAPUR = 3×7 m", "#2de2e6", 12);
+lblRT.position.set(4.5 - CX, 3.6, 6.5 - CZ); scene.add(lblRT);
+const lblCT = makeLabel("TERAS + CARPORT = 3×6 m", "#ffd23f", 12);
+lblCT.position.set(4.5 - CX, 3.0, 1.5 - CZ); scene.add(lblCT);
+
+// ==================== HUD LEGENDA ====================
+document.getElementById("legend").innerHTML = ROOMS.map(r =>
+  `<div class="rrow"><span class="sw" style="background:#${r.c.toString(16).padStart(6,"0")}"></span>` +
+  `<span class="nm">${r.n}</span><span class="dm">${r.d} m</span></div>`).join("");
+
+// ==================== DATA LIVE (ringkas dari twin) ====================
+const $ = s => document.querySelector(s);
+let summary = null, haEntities = null, haOK = null;
+const fmt = (n, d = 1) => n == null || !isFinite(n) ? "—" : n.toLocaleString("id-ID", { maximumFractionDigits:d, minimumFractionDigits:d });
+
+async function pullSummary() {
+  try {
+    summary = await (await fetch("/api/summary")).json();
+    const w = summary?.live?.power, v = summary?.live?.voltage;
+    $("#lW").textContent = fmt(w, 0);
+    $("#lV").textContent = fmt(v, 1);
+    $("#lT").textContent = summary?.token ? fmt(summary.token.balance_kwh, 1) : "—";
+    const age = summary?.live_age_ms;
+    $("#lW").style.color = age != null && age < 60000 ? "" : "#ff6b81";
+  } catch { /* offline: biarkan nilai lama */ }
+}
+async function pullHA() {
+  const chip = $("#hachip");
+  try {
+    const j = await (await fetch("/api/ha/states")).json();
+    haOK = !!j.connected; haEntities = j.entities || [];
+    chip.textContent = haOK ? `HA: ${haEntities.length} entitas ✓` : "HA: est. daya";
+    chip.style.color = haOK ? "#7dffa8" : "";
+  } catch { haOK = false; chip.textContent = "HA: ✗"; }
+}
+
+// nyala per ruangan: cocokkan nama entitas HA dgn kata kunci ruangan,
+// fallback estimasi daya (ambang kW berbeda per ruangan)
+const ROOM_KEYS = {
+  rt:     { kw:[["ruang tamu|living", 1], ["lampu", 1]], tier:150 },
+  dapur:  { kw:[["dapur|kitchen", 1], ["lampu", 1]],     tier:300 },
+  kdepan: { kw:[["kamar depan|depan", 1]],               tier:100 },
+  kamar:  { kw:[["kamar(?! depan)|kamar tidur", 1]],     tier:80 },
+};
+function haOnFor(key) {
+  if (!haOK || !haEntities?.length) return null;
+  for (const [pat] of ROOM_KEYS[key].kw) {
+    const re = new RegExp(pat, "i");
+    for (const e of haEntities) {
+      if ((e.domain === "light" || e.domain === "switch") && re.test(e.name) && e.state === "on") return true;
+    }
+  }
+  return false;
+}
+function applyWindows() {
+  const w = summary?.live?.power ?? 0;
+  for (const key of Object.keys(winMats)) {
+    const ha = haOnFor(key);
+    const on = ha != null ? ha : w >= ROOM_KEYS[key].tier;
+    winMats[key].emissiveIntensity = on ? 1.4 : 0;
+    winMats[key].color.set(on ? 0xffe9a8 : 0x27354f);
+    roomLights[key].intensity = on ? 14 : 0;
+  }
+}
+
+// ==================== LANGIT MENGIKUTI JAM WIB ====================
+function skyByHour() {
+  const h = (new Date(Date.now() + 7 * 3600e3)).getUTCHours();
+  // siang terang -> senja oranye -> malam gelap
+  if (h >= 6 && h < 15)  return { sky:0x87b7e8, sunI:1.6, hemiI:0.9, sunC:0xfff2d8 };
+  if (h >= 15 && h < 18) return { sky:0xd88a4a, sunI:1.1, hemiI:0.6, sunC:0xffc48a };
+  return { sky:0x0a0e27, sunI:0.25, hemiI:0.3, sunC:0x9ab8ff };
+}
+function applySky() {
+  const s = skyByHour();
+  scene.background = new THREE.Color(s.sky);
+  scene.fog = new THREE.Fog(s.sky, 30, 90);
+  sun.intensity = s.sunI; sun.color.set(s.sunC); hemi.intensity = s.hemiI;
+}
+
+// ==================== LOOP ====================
+function resize() {
+  renderer.setSize(innerWidth, innerHeight);
+  camera.aspect = innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+}
+addEventListener("resize", resize); resize();
+
+applyMode(); applySky();
+setInterval(applySky, 60000);
+pullSummary(); pullHA(); applyWindows();
+setInterval(pullSummary, 10000);
+setInterval(pullHA, 5000);
+setInterval(applyWindows, 2000);
+
+renderer.setAnimationLoop(() => {
+  controls.update();
+  renderer.render(scene, camera);
+});
+</script>
+</body>
+</html>

@@ -156,6 +156,25 @@ Endpoint `twin/server.js`: `/api/live` (SSE), `/api/summary`, `/api/history`,
 `/api/ha/status|states|toggle` (Home Assistant), `/api/health`. Tanpa
 dependensi baru.
 
+### Denah Rumah 3D (`/rumah3d.html`)
+
+Model 3D denah rumah (Three.js via CDN importmap + OrbitControls, tanpa build
+step) sesuai ukuran tanah 6×10 m:
+
+| Ruang | Ukuran | Posisi |
+|-------|--------|--------|
+| Carport + Teras | 3×6 m | strip depan (carport kiri, teras kanan) |
+| Ruang Tamu → Dapur | 3×7 m tembus | kolom kanan — pintu depan langsung tembus ke dapur (garis sumbu pandang digambar) |
+| Kamar Depan | 3×2,5 m | kiri ruang tamu |
+| KM 1 | 1×1 m | sisi kiri (di kamar depan) |
+| Kamar | 3×3,5 m | kiri belakang |
+
+Fitur: mode dinding **POTONGAN/PENUH** (tombol / `M`), label ruangan + ukuran,
+mebel sederhana + mobil, langit ikut jam WIB, jendela & lampu ruangan menyala
+mengikuti Home Assistant (fallback: ambang daya), HUD live (W/V/token) dari
+API twin yang sama. Parameter `?hold=detik` menunda event load — berguna
+untuk screenshot headless.
+
 ---
 
 ## Fitur reliability
