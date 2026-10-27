@@ -64,7 +64,7 @@ button:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
 .aside{flex:1 1 330px;min-width:0;display:flex;flex-direction:column;gap:12px}
 h2{font-size:15px}h3{font-size:15px}
 /* ---- 3D view ---- */
-.view-wrap{position:relative}
+.view-wrap{position:relative;width:100%}
 .dt-view{height:clamp(620px, 88vh, 1100px);border-radius:14px;overflow:hidden;border:1px solid var(--line);background:#cfe0ee;box-shadow:0 10px 30px -18px rgba(29,35,39,.45)}
 .dt-view canvas{display:block}
 .ovl-tl{position:absolute;left:12px;top:12px;z-index:3;display:flex;flex-direction:column;align-items:flex-start;gap:6px}
@@ -172,7 +172,6 @@ dl.gloss dd{color:#33403a}
   </div>
   <nav class="tabs" aria-label="Bagian">
     <button data-tab="twin"   aria-current="page">🏠 TWIN</button>
-    <button data-tab="ctrl">🎚 KENDALI</button>
     <button data-tab="help">❓ PANDUAN</button>
   </nav>
   <div class="hchips">
@@ -289,17 +288,14 @@ dl.gloss dd{color:#33403a}
     </div>
     </div>
   </div>
-</section>
 
-
-<!-- ================= TAB KENDALI ================= -->
-<section id="tab-ctrl" class="main" hidden>
+  <!-- ===== KENDALI & TOKEN (di bawah monitoring) ===== -->
   <div>
-    <h2 style="font-size:20px">Kendali &amp; Token</h2>
-    <div style="font-size:13px;color:var(--mut);margin-top:2px">Home Assistant REST API · token prabayar via token_manager (penulis tunggal)</div>
+    <h2 style="margin:0;font-size:18px">🎚 Kendali &amp; Token</h2>
+    <div style="font-size:12px;color:var(--mut);margin-top:2px">Home Assistant REST API · token prabayar via token_manager (penulis tunggal)</div>
   </div>
-  <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start">
-    <div class="card" style="flex:999 1 420px;min-width:0">
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:12px;align-items:start">
+    <div class="card" style="min-width:0">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
         <h3 style="margin:0">Perangkat Home Assistant</h3>
         <span class="chip" id="haChip">HA: …</span>
@@ -307,7 +303,7 @@ dl.gloss dd{color:#33403a}
       <div id="haList" style="margin-top:8px"></div>
       <div class="note">Tombol toggle mengirim <span class="mono">/api/services/&lt;domain&gt;/toggle</span> ke HA. Tanpa <span class="mono">HASS_TOKEN</span> di .env, status memakai estimasi daya.</div>
     </div>
-    <div style="flex:1 1 300px;min-width:0;display:flex;flex-direction:column;gap:12px">
+    <div style="display:flex;flex-direction:column;gap:12px;min-width:0">
       <div class="card">
         <h3 style="margin:0">Token Listrik Prabayar</h3>
         <div style="display:flex;align-items:baseline;gap:10px;margin-top:8px">
@@ -338,6 +334,9 @@ dl.gloss dd{color:#33403a}
     </div>
   </div>
 </section>
+
+
+
 
 <!-- ================= TAB PANDUAN ================= -->
 <section id="tab-help" class="main" hidden>
@@ -522,7 +521,7 @@ document.querySelector(".tabs").addEventListener("click", e => {
   document.querySelectorAll(".tabs button").forEach(x => {
     if (x === b) x.setAttribute("aria-current", "page"); else x.removeAttribute("aria-current");
   });
-  for (const t of ["twin","ctrl","help"]) $("#tab-" + t).hidden = t !== S.tab;
+  for (const t of ["twin","help"]) $("#tab-" + t).hidden = t !== S.tab;
   if (S.tab === "ctrl") renderCtrl();
 });
 $("#btnLive").onclick = () => {
@@ -619,7 +618,7 @@ function renderKpi() {
   $("#kpis").innerHTML = cards.map(c =>
     `<div class="kpi"><div class="lb">${c.lb}</div><div class="row"><div class="v">${c.v}</div>${c.sp}</div><div class="sub">${c.sub}</div></div>`).join("");
   const kwh7 = (S.summary?.days || []).reduce((a, b) => a + b.kwh, 0);
-  $("#estSub").textContent = kwh7 ? `Pemakaian 8 hari terakhir ≈ ${fmt(kwh7, 1)} kWh ≈ Rp ${fmt(kwh7 * tar)} · tarif bisa diubah di tab KENDALI.` : "Menunggu data agregat…";
+  $("#estSub").textContent = kwh7 ? `Pemakaian 8 hari terakhir ≈ ${fmt(kwh7, 1)} kWh ≈ Rp ${fmt(kwh7 * tar)} · tarif bisa diubah di bagian Kendali & Token.` : "Menunggu data agregat…";
   $("#tokBig").textContent = fmt(bal, 1);
   $("#tokSub").textContent = S.summary?.token?.updated_at ? "diperbarui " + dhm(S.summary.token.updated_at) + " WIB" : "";
 }
@@ -932,7 +931,7 @@ const TOUR = [
   { t:"Timeline putar ulang", b:"Kartu 'Putar Ulang 24 Jam' menampilkan riwayat daya 24 jam terakhir dari PostgreSQL.\n\nGeser slider atau klik tanda ● untuk melompat ke saat kejadian.", look:"Tanda biru = tegangan menyimpang, oranye = lonjakan beban. Saat replay, seluruh tampilan mengikuti waktu itu." },
   { t:"KPI ber-sparkline", b:"Kartu di bawah timeline: daya, tegangan, arus, frekuensi, kWh hari ini, dan sisa token.\n\nSparkline = 24 jam terakhir, angka = nilai saat ini (atau nilai replay).", look:"Jika token minus, kartu menampilkan perkiraan berapa hari lagi sebelum menggantung." },
   { t:"Tab SENSOR", b:"Kartu kanal V/A/W/Hz dengan status NORMAL/PERIKSA, grafik 24 jam dengan kursor detail, dan peta panas konsumsi 7 hari × 24 jam.", look:"Peta panas memakai data agregat per jam — jam sibuk tampak paling gelap." },
-  { t:"Tab KENDALI", b:"Nyalakan/matikan lampu lewat Home Assistant, isi token prabayar, dan atur tarif listrik untuk estimasi biaya.", look:"Token dikirim ke token_manager (penulis tunggal tabel meter_tokens) — bukan ditulis langsung ke DB." },
+  { t:"Kendali & Token", b:"Nyalakan/matikan lampu lewat Home Assistant, isi token prabayar, dan atur tarif listrik — semuanya di bawah denah.", look:"Token dikirim ke token_manager (penulis tunggal tabel meter_tokens) — bukan ditulis langsung ke DB." },
   { t:"Log kejadian", b:"Saat twin terbuka, sistem memantau SSE tiap detik: sag/swell tegangan, frekuensi keluar batas, lonjakan beban, dan reset meter.", look:"Filter PERINGATAN menyembunyikan catatan rutin." },
 ];
 let gStep = 0;
@@ -1000,9 +999,18 @@ const VIEWS = {
   iso:   { p:[8.5, 10, -11],  t:[0, 0.5, 0] },
   atas:  { p:[0, 17, 0.01],   t:[0, 0, 0] },
 };
+function fitCamera() { // pastikan rumah+halaman (~16 m) muat selebar layar
+  const halfW = 8.2, halfH = 7.5;
+  const vFov = THREE.MathUtils.degToRad(camera.fov);
+  const hFov = 2 * Math.atan(Math.tan(vFov / 2) * camera.aspect);
+  const dist = Math.max(halfW / Math.tan(hFov / 2), halfH / Math.tan(vFov / 2));
+  const dir = new THREE.Vector3().subVectors(camera.position, controls.target).normalize();
+  camera.position.copy(controls.target).addScaledVector(dir, dist);
+}
 function setView(k) {
   const v = VIEWS[k]; if (!v) return;
   camera.position.set(...v.p); controls.target.set(...v.t);
+  fitCamera();
 }
 setView("iso");
 document.querySelectorAll("[data-view]").forEach(b => b.onclick = () => setView(b.dataset.view));
@@ -1399,6 +1407,7 @@ function resize() {
   const w = mount.clientWidth, h = mount.clientHeight;
   renderer.setSize(w, h, false);
   camera.aspect = w / h; camera.updateProjectionMatrix();
+  fitCamera();
 }
 new ResizeObserver(resize).observe(mount); resize();
 
