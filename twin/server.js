@@ -93,6 +93,7 @@ for (const ev of ["close", "offline", "reconnect"]) {
 
 // ==================== EXPRESS ====================
 const app = express();
+app.use(express.json());
 app.use(express.static(path.join(__dirname, "public")));
 
 // ---- SSE: stream live ----
@@ -239,6 +240,48 @@ app.get("/api/summary", async (req, res) => {
     } catch (e) { out.db = "error: " + e.message; }
 
     res.json(out);
+});
+
+// ---- Token: proxy ke token_manager.js (port 12345) ----
+// token_manager tetap satu-satunya penulis tabel meter_tokens;
+// twin hanya meneruskan permintaan isi ulang / set saldo.
+const TOKEN_API = process.env.TOKEN_API_URL || `http://127.0.0.1:${process.env.WEB_PORT || 12345}`;
+
+async function tokenAction(path, value) {
+    const r = await fetch(`${TOKEN_API}${path}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ value }),
+        signal: AbortSignal.timeout(5000),
+    });
+    if (!r.ok) throw new Error(`token_manager HTTP ${r.status}`);
+}
+
+app.post("/api/token/topup", async (req, res) => {
+    const v = Number(req.body?.value);
+    if (!Number.isFinite(v) || v <= 0 || v > 100000) {
+        return res.status(400).json({ error: "nilai topup tidak valid (kWh, > 0)" });
+    }
+    try {
+        await tokenAction("/topup", v);
+        res.json({ ok: true });
+    } catch (e) {
+        res.status(502).json({ error: "token_manager tidak terjangkau di " + TOKEN_API + " — cek: pm2 ls" });
+    }
+});
+
+app.post("/api/token/set", async (req, res) => {
+    const v = Number(req.body?.value);
+    // boleh negatif: set dipakai juga untuk koreksi saldo (mis. saldo minus saat ini)
+    if (!Number.isFinite(v) || v < -100000 || v > 100000) {
+        return res.status(400).json({ error: "nilai saldo tidak valid (kWh)" });
+    }
+    try {
+        await tokenAction("/set", v);
+        res.json({ ok: true });
+    } catch (e) {
+        res.status(502).json({ error: "token_manager tidak terjangkau di " + TOKEN_API + " — cek: pm2 ls" });
+    }
 });
 
 app.get("/api/health", (req, res) => {

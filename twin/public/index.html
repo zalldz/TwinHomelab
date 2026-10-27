@@ -259,7 +259,6 @@ const state={
   replay:null,                     // {idx, playing, speed}
   sound:localStorage.getItem("twin.sound")==="1",
   tariff:parseFloat(localStorage.getItem("twin.tariff")||"1444.7")||1444.7,
-  topupKwh:parseFloat(localStorage.getItem("twin.topup")||"0")||0,
   xpBest:parseFloat(localStorage.getItem("twin.xpBest")||"0")||0,
   prev:null, lastSpikeLog:0,
   dataAge:null, dbOk:null,
@@ -476,7 +475,7 @@ function updateBrief(){
   const yst=arr.length>=2?arr[arr.length-2][1]:null;
   let html=`Hari ini: <b>${fmtId(todayK.kwh,2)} kWh</b><br>≈ <b>${fmtRp(todayK.kwh*state.tariff)}</b>`;
   if(yst)html+=`<br>Kemarin: ${fmtId(yst.kwh,2)} kWh`;
-  if(s.token&&s.token.balance_kwh!=null)html+=`<br>Token: <b>${fmtId(s.token.balance_kwh+state.topupKwh,2)} kWh</b>`;
+  if(s.token&&s.token.balance_kwh!=null)html+=`<br>Token: <b>${fmtId(s.token.balance_kwh,2)} kWh</b>`;
   html+=`<br><span style="font-size:10px">tarif Rp${fmtId(state.tariff)}/kWh</span>`;
   $("#minibrief").innerHTML=html;
 }
@@ -896,7 +895,7 @@ function drawOrb(ctx,dl){
   let fill=0,col="#3ddc84";
   const tok=state.summary?.token;
   if(tok&&tok.balance_kwh!=null){
-    const eff=tok.balance_kwh+state.topupKwh;
+    const eff=tok.balance_kwh;
     const days=dailyMap(state.summary?.days);
     const arr=[...days.values()].filter(d=>d.hours.size>=20);
     const burn=arr.length?arr.reduce((a,d)=>a+d.kwh,0)/arr.length:8;
@@ -1222,8 +1221,7 @@ async function panelToken(body){
   await refreshSummary();
   const s=state.summary;
   if(!s||!s.token){body.innerHTML='<div class="warnnote">Data token tidak tersedia (tabel meter_tokens / PostgreSQL).</div>';return;}
-  const real=s.token.balance_kwh;
-  const eff=real+state.topupKwh;
+  const eff=s.token.balance_kwh;
   const days=dailyMap(s.days);
   const full=[...days.values()].filter(d=>d.hours.size>=20);
   const burn=full.length?full.reduce((a,d)=>a+d.kwh,0)/full.length:8;
@@ -1240,17 +1238,46 @@ async function panelToken(body){
     </div>
     <div class="tokbar"><div class="tokfill" style="width:${pct}%;background:linear-gradient(90deg,${st[0]},${st[0]}aa)"></div><div class="toktxt">${fmtId(eff,1)} / 30 kWh</div></div>
     <div class="tokmeta"><span>tangki acuan 30 kWh</span><span>1 kWh = 1 unit token (token_manager.js)</span></div>
-    ${real<0?'<div class="warnnote">⚠️ Saldo di DB bernilai negatif — meter/token manager perlu di-top-up atau direset.</div>':""}
-    <div class="ttrow">🧪 Simulasi isi ulang (hanya di browser ini): +<input id="inpTop" type="number" step="0.1" min="0" value="10"> kWh
-      <button class="mini" id="btnTop">TAMBAH</button>
-      ${state.topupKwh>0?`<button class="mini" id="btnTopReset">HAPUS SIMULASI (${fmtId(state.topupKwh,1)} kWh)</button>`:""}
-    </div>`;
-  $("#btnTop").addEventListener("click",()=>{
+    ${eff<0?'<div class="warnnote">⚠️ Saldo negatif — pakai form ISI TOKEN di bawah untuk mengisinya langsung.</div>':""}
+    <div id="tokMsg"></div>
+    <div class="ttrow">⚡ Isi token: +<input id="inpTop" type="number" step="0.1" min="0" placeholder="kWh, mis. 100">
+      <button class="mini" id="btnTop">ISI TOKEN</button>
+      <span style="color:var(--mut);font-size:11px">≈ <span id="topRp">—</span> · saldo asli di DB langsung diperbarui</span></div>
+    <div class="ttrow">🎯 Set saldo (menimpa nilai lama): <input id="inpSet" type="number" step="0.1" placeholder="kWh, mis. 0">
+      <button class="mini" id="btnSet">SET SALDO</button></div>
+    <div style="color:var(--mut);font-size:10px;margin-top:8px">Diproses oleh token_manager.js (port 12345) — penulis tunggal tabel meter_tokens.</div>`;
+  const flash=m=>{$("#tokMsg").innerHTML=`<div class="warnnote">${m}</div>`;};
+  async function doToken(path,val,btn,label,needConfirm){
+    if(needConfirm&&!confirm(needConfirm+" ("+fmtId(val,1)+" kWh)?"))return;
+    btn.disabled=true;const old=btn.textContent;btn.textContent="…";
+    try{
+      const r=await fetch("/api/token/"+path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({value:val})});
+      const j=await r.json().catch(()=>({}));
+      if(!r.ok)throw new Error(j.error||("HTTP "+r.status));
+      sfx.levelup();
+      logMsg("ok","🔋",`Token ${label} <b>${fmtId(val,1)} kWh</b> — saldo asli diperbarui`);
+      showToast(`<div class="big">🔋 TOKEN ${path==="topup"?"TERISI!":"DISET"}</div>${label} ${fmtId(val,1)} kWh`,4000);
+      await refreshSummary();updateBrief();openPanel("token");
+    }catch(e){
+      flash("❌ Gagal "+label+" token: "+e.message);
+      btn.disabled=false;btn.textContent=old;
+    }
+  }
+  const bindTok=(inpId,btnId,path,label,needConfirm)=>{
+    const go=()=>{
+      const v=parseFloat($("#"+inpId).value);
+      if(isNaN(v)||v<=0){flash("Isi angka kWh dulu (harus > 0).");return;}
+      doToken(path,v,$("#"+btnId),label,needConfirm);
+    };
+    $("#"+btnId).addEventListener("click",go);
+    $("#"+inpId).addEventListener("keydown",e=>{if(e.key==="Enter")go();});
+  };
+  $("#inpTop").addEventListener("input",()=>{
     const v=parseFloat($("#inpTop").value);
-    if(v>0){state.topupKwh+=v;localStorage.setItem("twin.topup",String(state.topupKwh));sfx.ok();openPanel("token");}
+    $("#topRp").textContent=isNaN(v)?"—":fmtRp(v*state.tariff);
   });
-  const rb=$("#btnTopReset");
-  if(rb)rb.addEventListener("click",()=>{state.topupKwh=0;localStorage.setItem("twin.topup","0");openPanel("token");});
+  bindTok("inpTop","btnTop","topup","isi",null);
+  bindTok("inpSet","btnSet","set","set",true);
 }
 
 // ---- panel: badges ----
@@ -1333,7 +1360,7 @@ function panelHelp(body){
       <ul style="margin-left:16px">
         <li>Pantau tegangan/frekuensi — deteksi <i>sag/swell</i> PLN lewat Mission Log.</li>
         <li>Estimasi biaya harian & bulanan (tarif bisa diubah di panel Statistik).</li>
-        <li>Perkiraan kapan token listrik habis + simulasi isi ulang.</li>
+        <li>Perkiraan kapan token listrik habis + isi token / set saldo langsung dari twin (via token_manager).</li>
         <li>Time travel: telusuri kejadian 24 jam terakhir, mis. mencari penyebab lonjakan.</li>
       </ul></div>
     <div class="helpsec"><h4>🗄 SUMBER DATA</h4>

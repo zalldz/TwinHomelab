@@ -140,11 +140,14 @@ pm2 start ecosystem.config.js --only digital-twin
   (sag/swell tegangan, lonjakan beban, meter reset).
 - **Berguna**: estimasi biaya (tarif dapat diubah), kWh harian/mingguan +
   chart 24 jam/30 hari/heatmap 7×24 jam, sisa token prabayar + perkiraan hari
-  habis, lencana (achievement) dari data historis, dan **Time Travel** untuk
+  habis, **isi token / set saldo langsung dari twin** (di-proxy ke
+  `token_manager.js` port 12345 — penulis tunggal `meter_tokens`),
+  lencana (achievement) dari data historis, dan **Time Travel** untuk
   menelusuri 24 jam terakhir (replay per 15 menit).
 
 Endpoint `twin/server.js`: `/api/live` (SSE), `/api/summary`, `/api/history`,
-`/api/hourly`, `/api/health`. Tanpa dependensi baru.
+`/api/hourly`, `/api/token/topup` & `/api/token/set` (proxy token_manager),
+`/api/health`. Tanpa dependensi baru.
 
 ---
 
