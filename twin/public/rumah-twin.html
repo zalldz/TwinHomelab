@@ -109,6 +109,12 @@ input[type=range]{width:100%;height:30px;accent-color:var(--teal);cursor:pointer
 .scroll-y::-webkit-scrollbar{width:6px}.scroll-y::-webkit-scrollbar-thumb{background:#c5cbc7;border-radius:3px}
 .pill{font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px}
 .pill.err{background:#dc2626;color:#fff}
+.svcpop{position:absolute;right:0;top:46px;z-index:60;width:300px;max-width:calc(100vw - 24px);background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:8px}
+.svcpop .lbl{font-size:11px;color:var(--mut2);padding:4px 10px 6px;font-weight:700;text-transform:uppercase;letter-spacing:.05em}
+.svcpop a{display:flex;align-items:baseline;gap:8px;padding:8px 10px;border-radius:8px;font-size:13px;font-weight:600;color:var(--ink);text-decoration:none}
+.svcpop a:hover{background:#f1f8f7}
+.svcpop a .d{font-weight:400;color:var(--mut2);font-size:11px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.svcpop a .p{font-family:IBM Plex Mono,monospace;font-size:11px;color:var(--mut2)}
 .pill.on{background:#dcfce7;color:#14532d}
 .pill.off{background:#e3e7e4;color:var(--mut)}
 .roomrow{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid #f0f2f0;font-size:13px}
@@ -186,6 +192,10 @@ dl.gloss dd{color:#33403a}
     <div class="chip" id="hPln">PLN — W</div>
     <div class="chip" id="hTok">Token — kWh</div>
     <button id="btnHelp" title="Panduan & glosarium" style="min-height:38px;padding:0 14px;border-radius:8px;border:none;background:#2b3237;color:#f2f4f2;font-weight:600;font-size:13px;cursor:pointer">❓ BANTUAN</button>
+    <div style="position:relative">
+      <button id="btnSvcs" title="Web lain yang berjalan di server ini" style="min-height:38px;padding:0 14px;border-radius:8px;border:none;background:#0e6b6a;color:#f2f4f2;font-weight:600;font-size:13px;cursor:pointer">🌐 LAYANAN</button>
+      <div class="svcpop" id="svcPop" hidden></div>
+    </div>
   </div>
 </header>
 
@@ -581,7 +591,30 @@ const helpModal = $("#helpModal");
 $("#btnHelp").onclick = () => { helpModal.style.display = "flex"; };
 $("#btnHelpClose").onclick = () => { helpModal.style.display = "none"; };
 helpModal.addEventListener("click", (e) => { if (e.target === helpModal) helpModal.style.display = "none"; });
-window.addEventListener("keydown", (e) => { if (e.key === "Escape") { helpModal.style.display = "none"; closeRoomPop(); } });
+window.addEventListener("keydown", (e) => { if (e.key === "Escape") { helpModal.style.display = "none"; closeRoomPop(); svcPop.hidden = true; } });
+
+/* ==================== LAYANAN WEB DI SERVER INI ==================== */
+// ditemukan via scan port lokal (Okt 2026); hostname dinamis agar link jalan dari HP/LAN juga
+const SVCS = [
+  { n:"House Power Twin",   p:4300,  d:"digital twin (halaman ini)", self:true },
+  { n:"Token Manager",      p:12345, d:"saldo token prabayar PM5350" },
+  { n:"BERUS Trading",      p:8086,  d:"trading dashboard v4 (juga :8502)" },
+  { n:"BooHome",            p:8088,  d:"smart home" },
+  { n:"Home Miniapp",       p:8090,  d:"miniapp (login)" },
+  { n:"Jellyfin",           p:8096,  d:"media server" },
+  { n:"Vaultwarden",        p:8800,  d:"password manager" },
+  { n:"Cockpit",            p:9090,  d:"administrasi server" },
+];
+const svcPop = $("#svcPop");
+{
+  const host = esc(location.hostname || "localhost");
+  svcPop.innerHTML = `<div class="lbl">Layanan web di server ini · ${host}</div>` + SVCS.map(s =>
+    `<a href="${s.self ? "/" : "http://" + host + ":" + s.p}" ${s.self ? "" : 'target="_blank" rel="noopener"'}>` +
+    `<span>${s.n}</span><span class="d">${s.d}</span><span class="p">:${s.p}</span></a>`).join("");
+}
+$("#btnSvcs").onclick = (e) => { e.stopPropagation(); svcPop.hidden = !svcPop.hidden; };
+svcPop.addEventListener("click", e => e.stopPropagation());
+document.addEventListener("click", e => { if (!svcPop.hidden && !svcPop.contains(e.target)) svcPop.hidden = true; });
 $("#btnLive").onclick = () => {
   S.playing = !S.playing;
   $("#btnLive").textContent = S.playing ? "⏸ JEDA LIVE" : "▶ LANJUTKAN LIVE";
