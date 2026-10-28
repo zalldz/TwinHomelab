@@ -641,7 +641,7 @@ function updStory() {
   if (v != null && v < 200) t += " — ⚠ tegangan rendah (sag)";
   else if (v != null && v > 240) t += " — ⚠ tegangan tinggi (swell)";
   else t += " — kondisi normal";
-  const onCnt = ["rt","dapur","kamar1","kamar2"].filter(k => roomOn(k)).length;
+  const onCnt = ["rt","dapur","km2","kamar1","kamar2"].filter(k => roomOn(k)).length;
   if (S.haOK) t += ` · ${onCnt} ruangan menyala`;
   const bal = S.summary?.token?.balance_kwh;
   if (bal != null && bal < 0) t += ` · ⚠ token minus ${fmt(bal,1)} kWh, segera isi!`;
@@ -649,31 +649,32 @@ function updStory() {
 }
 
 /* ==================== STATUS RUANGAN (aside TWIN) ==================== */
-const ROOM_KEYS = {
-  teras:  { n:"Teras",      kw:"saklar_switch_1", tier:60 },
-  rt:     { n:"Ruang Tamu", kw:"saklar_switch_2", tier:150 },
+const ROOM_KEYS = { // pemetaan saklar dikonfirmasi user, 28 Okt 2026
+  teras:  { n:"Teras",      kw:"saklar_switch_2", tier:60 },
+  rt:     { n:"Ruang Tamu", kw:"saklar_switch_1", tier:150 },
   km1:    { n:"KM 1",       kw:"", tier:40 },
   kamar1: { n:"Kamar 1",    kw:"kipas|blower|lampu[_ ]?kamar", tier:120 },
-  dapur:  { n:"Dapur",      kw:"cafe|dapur|kitchen", tier:300 },
+  dapur:  { n:"Dapur",      kw:"gang_2_switch_1", tier:300 },
+  km2:    { n:"KM 2",       kw:"gang_2_switch_2", tier:40 },
   kamar2: { n:"Kamar 2",    kw:"belakang|kamar[ _]?2", tier:120 },
 };
 // Perangkat listrik per ruangan (watt dari user, 27 Okt 2026).
 // ha = entity_id HA pengendalinya; tanpa ha = dialokasikan dari daya terukur.
-const DEVICES = [
-  { room:"teras",  n:"Lampu Teras",      w:24,  ha:"switch.saklar_switch_1" },
-  { room:"rt",     n:"Lampu Ruang Tamu", w:12,  ha:"switch.saklar_switch_2" },
+const DEVICES = [ // saklar -> perangkat dikonfirmasi user, 28 Okt 2026
+  { room:"teras",  n:"Lampu Teras",      w:24,  ha:"switch.saklar_switch_2" },
+  { room:"rt",     n:"Lampu Ruang Tamu", w:12,  ha:"switch.saklar_switch_1" },
   { room:"rt",     n:"Mesin Air",        w:450 },
   { room:"km1",    n:"Lampu KM 1",       w:9 },
   { room:"kamar1", n:"Lampu Kamar",      w:12,  ha:"light.lampu_kamar" },
   { room:"kamar1", n:"Kipas",            w:150, ha:"switch.kipas_switch_1" },
   { room:"kamar1", n:"Blower",           w:200, ha:"switch.blower" },
   { room:"dapur",  n:"Lampu Dapur",      w:12,  ha:"switch.bardi_wall_switch_eu_2_gang_2_switch_1" },
-  { room:"dapur",  n:"Saklar Dapur 2",   w:0,   ha:"switch.bardi_wall_switch_eu_2_gang_2_switch_2" },
   { room:"dapur",  n:"Kulkas",           w:300 },
   { room:"dapur",  n:"Magiccom",         w:300 },
   { room:"dapur",  n:"Mesincuci",        w:600 },
-  { room:"kamar2", n:"Lampu Putih",      w:12,  ha:"switch.bardi_wall_switch_eu_2_gang_switch_1" },
-  { room:"kamar2", n:"Lampu Biru",       w:6,   ha:"switch.bardi_wall_switch_eu_2_gang_switch_2" },
+  { room:"km2",    n:"Lampu KM 2",       w:9,   ha:"switch.bardi_wall_switch_eu_2_gang_2_switch_2" },
+  { room:"kamar2", n:"Lampu Biru",       w:6,   ha:"switch.bardi_wall_switch_eu_2_gang_switch_1" },
+  { room:"kamar2", n:"Lampu Putih",      w:12,  ha:"switch.bardi_wall_switch_eu_2_gang_switch_2" },
   { room:"kamar2", n:"AC",               w:300 },
 ];
 function devStateOf(eid) {
@@ -684,7 +685,9 @@ function devStateOf(eid) {
 function haMatchedFor(key) {
   if (!S.haOK || !S.haEntities?.length || !ROOM_KEYS[key]?.kw) return [];
   const re = new RegExp(ROOM_KEYS[key].kw, "i");
-  return S.haEntities.filter(e => (e.domain === "light" || e.domain === "switch") && (re.test(e.name) || re.test(e.entity_id)));
+  return S.haEntities.filter(e => (e.domain === "light" || e.domain === "switch")
+    && !/backlight|kunci[_ ]?anak/i.test(e.entity_id + " " + e.name)
+    && (re.test(e.name) || re.test(e.entity_id)));
 }
 function haOnFor(key) {
   const m = haMatchedFor(key);
@@ -743,7 +746,7 @@ function renderRooms() {
     host = host.querySelector("#roomList");
   }
   const plan = getPlan();
-  const order = ["teras","rt","km1","kamar1","dapur","kamar2"];
+  const order = ["teras","rt","km1","kamar1","dapur","km2","kamar2"];
   host.innerHTML = order.map(key => {
     const info = ROOM_KEYS[key];
     const devs = DEVICES.filter(d => d.room === key);
@@ -869,7 +872,8 @@ function renderHA() {
     list.innerHTML = `<div style="padding:12px 4px;font-size:13px;color:var(--mut2)">Tidak ada entitas HA. Isi <span class="mono">HASS_URL</span> &amp; <span class="mono">HASS_TOKEN</span> di .env lalu <span class="mono">pm2 restart digital-twin</span>.</div>`;
     return;
   }
-  list.innerHTML = S.haEntities.map(e => {
+  const hide = /backlight|kunci[_ ]?anak/i; // entity tak perlu ditampilkan
+  list.innerHTML = S.haEntities.filter(e => !hide.test(e.entity_id + " " + e.name)).map(e => {
     const on = e.state === "on";
     const togglable = ["light","switch","fan"].includes(e.domain);
     return `<div class="devrow"><span class="nm">${esc(e.name)}<div class="d mono">${esc(e.entity_id)}</div></span>` +
@@ -1128,7 +1132,7 @@ for (const [key, ax, p, a1, a2] of WINS) {
   }
 }
 const roomLights = {};
-for (const key of ["teras","rt","km1","kamar1","dapur","kamar2"]) {
+for (const key of ["teras","rt","km1","kamar1","dapur","km2","kamar2"]) {
   const r = ROOMS.find(v => v.id === key);
   const pl = new THREE.PointLight(0xffe9a8, 0, 7, 2);
   pl.position.set((r.x1 + r.x2)/2 - CX, 2.4, (r.z1 + r.z2)/2 - CZ);
@@ -1145,7 +1149,7 @@ function applyWindows() {
 
 // beacon ruangan
 const beacons = {};
-for (const key of ["teras","rt","km1","kamar1","dapur","kamar2"]) {
+for (const key of ["teras","rt","km1","kamar1","dapur","km2","kamar2"]) {
   const r = ROOMS.find(v => v.id === key);
   const b = new THREE.Mesh(new THREE.SphereGeometry(0.13, 16, 12), new THREE.MeshBasicMaterial({ color:0x9aa39e }));
   b.position.set((r.x1 + r.x2)/2 - CX, 2.1, (r.z1 + r.z2)/2 - CZ);
@@ -1217,7 +1221,7 @@ lblEye.position.set(4.5 - CX, 0.5, 6.25 - CZ); lblEye.scale.multiplyScalar(0.85)
 const flows = [];
 {
   const meterPos = new THREE.Vector3(3.7 - CX, 0.14, 3 - CZ);
-  for (const key of ["teras","rt","km1","kamar1","dapur","kamar2"]) {
+  for (const key of ["teras","rt","km1","kamar1","dapur","km2","kamar2"]) {
     const r = ROOMS.find(v => v.id === key);
     const to = new THREE.Vector3((r.x1 + r.x2)/2 - CX, 0.14, (r.z1 + r.z2)/2 - CZ);
     const line = new THREE.Line(

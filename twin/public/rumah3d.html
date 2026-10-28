@@ -336,17 +336,20 @@ async function pullHA() {
 
 // nyala per ruangan: cocokkan nama entitas HA dgn kata kunci ruangan,
 // fallback estimasi daya (ambang kW berbeda per ruangan)
-const ROOM_KEYS = {
-  teras:  { kw:"saklar_switch_1", tier:60 },
-  rt:     { kw:"saklar_switch_2", tier:150 },
-  dapur:  { kw:"cafe|dapur|kitchen", tier:300 },
+const ROOM_KEYS = { // pemetaan saklar dikonfirmasi user, 28 Okt 2026
+  teras:  { kw:"saklar_switch_2", tier:60 },
+  rt:     { kw:"saklar_switch_1", tier:150 },
+  dapur:  { kw:"gang_2_switch_1", tier:300 },
+  km2:    { kw:"gang_2_switch_2", tier:40 },
   kamar1: { kw:"kipas|blower|lampu[_ ]?kamar", tier:120 },
   kamar2: { kw:"belakang|kamar[ _]?2", tier:120 },
 };
 function haOnFor(key) {
   if (!haOK || !haEntities?.length) return null;
   const re = new RegExp(ROOM_KEYS[key].kw, "i");
-  const m = haEntities.filter(e => (e.domain === "light" || e.domain === "switch") && (re.test(e.name) || re.test(e.entity_id)));
+  const m = haEntities.filter(e => (e.domain === "light" || e.domain === "switch")
+    && !/backlight|kunci[_ ]?anak/i.test(e.entity_id + " " + e.name)
+    && (re.test(e.name) || re.test(e.entity_id)));
   if (!m.length) return null;
   if (m.some(e => e.state === "on")) return true;
   if (m.every(e => e.state === "unavailable" || e.state === "unknown")) return null;
