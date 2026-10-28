@@ -111,6 +111,7 @@ input[type=range]{width:100%;height:30px;accent-color:var(--teal);cursor:pointer
 .scroll-y{overflow-y:auto}
 .scroll-y::-webkit-scrollbar{width:6px}.scroll-y::-webkit-scrollbar-thumb{background:#c5cbc7;border-radius:3px}
 .pill{font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px}
+.pill.err{background:#dc2626;color:#fff}
 .pill.on{background:#dcfce7;color:#14532d}
 .pill.off{background:#e3e7e4;color:var(--mut)}
 .roomrow{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid #f0f2f0;font-size:13px}
@@ -220,6 +221,7 @@ dl.gloss dd{color:#33403a}
           <div class="lrow"><span class="sw" style="background:var(--ok)"></span>Hijau — lampu ruangan NYALA</div>
           <div class="lrow"><span class="sw" style="background:#3b82f6"></span>Biru &amp; putih — lampu Kamar 2, warna titik = warna lampunya</div>
           <div class="lrow"><span class="sw" style="background:#9aa39e"></span>Abu — mati (ini status lampu, bukan beban — beban lihat Monitoring di bawah)</div>
+          <div class="lrow"><span class="sw" style="background:#dc2626"></span>Merah — HA unavailable: perangkat tak terhubung (bukan perkiraan)</div>
           <div class="lrow"><span class="sw" style="background:var(--teal)"></span>Dua teknisi mini berkeliling — gelembung di atas kepala mereka = perkiraan pemakaian ruangan yang diperiksa</div>
         </div>
         <div style="color:var(--mut)">Klik lantai ruangan → kartu perangkat (toggle HA langsung dari scene). Mode dinding POTONGAN melihat isi rumah. 🎬 SINEMA = kamera orbit otomatis.</div>
@@ -728,6 +730,11 @@ function devStateOf(eid) {
   if (e && (e.state === "on" || e.state === "off")) return e.state === "on";
   return null;
 }
+function devUnavail(d) { // entity HA ada tapi tak terhubung → merah (bukan ditebak)
+  if (!d.ha || !S.haOK) return false;
+  const st = S.haEntities?.find(x => x.entity_id === d.ha)?.state;
+  return st === "unavailable" || st === "unknown";
+}
 function haMatchedFor(key) {
   if (!S.haOK || !S.haEntities?.length || !ROOM_KEYS[key]?.kw) return [];
   const re = new RegExp(ROOM_KEYS[key].kw, "i");
@@ -799,9 +806,11 @@ function renderRooms() {
     const w = devs.reduce((s, d) => s + (plan.get(d) ? d.w : 0), 0);
     const rows = devs.map(d => {
       const on = !!plan.get(d);
+      const un = devUnavail(d);
+      const pill = un ? `<span class="pill err" style="margin-left:auto">UNAVAILABLE</span>`
+        : `<span class="pill ${on ? "on" : "off"}" style="margin-left:auto">${on ? "ON" : "OFF"}</span>`;
       return `<div class="drow"><span>${d.n}</span><span class="dm">${d.ha ? "HA" : "est"}</span>` +
-        `<span class="dm mono">${d.w ? d.w + " W" : "—"}</span>` +
-        `<span class="pill ${on ? "on" : "off"}" style="margin-left:auto">${on ? "ON" : "OFF"}</span></div>`;
+        `<span class="dm mono">${d.w ? d.w + " W" : "—"}</span>` + pill + `</div>`;
     }).join("");
     return `<div class="roomrow"><span class="dot" style="background:${w > 0 ? "var(--ok)" : "#9aa39e"}"></span>` +
       `<span class="nm">${info.n}</span><span class="dm mono">${fmt(w)} W</span>` +
@@ -921,9 +930,10 @@ function renderHA() {
   const hide = /backlight|kunci[_ ]?anak/i; // entity tak perlu ditampilkan
   list.innerHTML = S.haEntities.filter(e => !hide.test(e.entity_id + " " + e.name)).map(e => {
     const on = e.state === "on";
-    const togglable = ["light","switch","fan"].includes(e.domain);
+    const un = e.state === "unavailable" || e.state === "unknown";
+    const togglable = ["light","switch","fan"].includes(e.domain) && !un;
     return `<div class="devrow"><span class="nm">${esc(e.name)}<div class="d mono">${esc(e.entity_id)}</div></span>` +
-      `<span class="pill ${on ? "on" : "off"}">${e.state === "on" ? "NYALA" : e.state === "off" ? "MATI" : esc(e.state)}</span>` +
+      `<span class="pill ${un ? "err" : on ? "on" : "off"}">${e.state === "on" ? "NYALA" : e.state === "off" ? "MATI" : esc(e.state)}</span>` +
       (togglable ? `<button class="tgl ${on ? "on" : ""}" data-eid="${esc(e.entity_id)}">${on ? "MATIKAN" : "NYALAKAN"}</button>` : "") +
       `</div>`;
   }).join("");
@@ -1035,7 +1045,7 @@ $("#btnPng").onclick = () => {
 const TOUR = [
   { t:"Baca scene 3D", b:"Geser untuk memutar, scroll untuk zoom, arahkan kursor ke ruangan untuk melihat namanya, klik lantai ruangan untuk membuka kartu perangkat — lengkap dengan tombol nyalakan/matikan.\n\nRumah adalah cutaway sesuai skema asli 6×10 m: kolom kiri teras → ruang tamu → dapur (pintu langsung tembus), kolom kanan carport → kamar 1 (3×2,5) → KM 1 (3×1) → kamar 2 (3×3,5), plus KM 2 (1,5×0,5) di sudut dapur.", look:"Nama ruangan hanya muncul saat kursor melayang di atasnya (di layar sentuh: lewat kartu popup). Titik biru bergerak = aliran energi dari meter PLN (bisa dinyalakan/matikan lewat tombol ⚡ ALIRAN, standar mati). Dua teknisi mini masuk lewat pintu dan memeriksa tiap ruangan — gelembung di atas kepala mereka menunjukkan perkiraan pemakaian. Tombol 🎬 SINEMA membuat kamera mengorbit otomatis." },
   { t:"Mode dinding & atap", b:"Tombol 🧱 POTONGAN/PENUH mengubah tinggi dinding — mode potongan membuat semua ruangan terlihat dari atas.\n\nTombol 🏠 ATAP menampilkan atap datar transparan.", look:"Pada mode PENUH, bukaan pintu depan tetap terlihat — satu-satunya jalan masuk, tepat menghadap ruang tamu." },
-  { t:"Beacon & status ruangan", b:"Bola di atas tiap ruangan adalah beacon LAMPU: hijau = lampu NYALA, abu = mati (status nyata dari Home Assistant; tanpa token HA diestimasi).\n\nKamar 2 punya dua titik: biru = Lampu Biru, putih = Lampu Putih — jadi kelihatan lampu mana yang nyala.\n\nBukan indikator beban: pemakaian daya lihat di Monitoring Sensor & tabel Status Ruangan di bawah.", look:"Tabel Status Ruangan di bawah scene harus cocok dengan beacon." },
+  { t:"Beacon & status ruangan", b:"Bola di atas tiap ruangan adalah beacon LAMPU: hijau = lampu NYALA, abu = mati, merah = HA unavailable (perangkat tak terhubung — tidak ditebak).\n\nKamar 2 punya dua titik: biru = Lampu Biru, putih = Lampu Putih — jadi kelihatan lampu mana yang nyala.\n\nPerangkat bertanda HA = status nyata; bertanda est = perkiraan dari alokasi daya terukur. Bukan indikator beban: pemakaian daya lihat di Monitoring Sensor & tabel Status Ruangan di bawah.", look:"Tabel Status Ruangan di bawah scene harus cocok dengan beacon." },
   { t:"Timeline putar ulang", b:"Kartu 'Putar Ulang 24 Jam' menampilkan riwayat daya 24 jam terakhir dari PostgreSQL.\n\nGeser slider atau klik tanda ● untuk melompat ke saat kejadian.", look:"Tanda biru = tegangan menyimpang, oranye = lonjakan beban. Saat replay, seluruh tampilan mengikuti waktu itu." },
   { t:"KPI ber-sparkline", b:"Kartu di bawah timeline: daya, tegangan, arus, frekuensi, kWh hari ini, dan sisa token.\n\nSparkline = 24 jam terakhir, angka = nilai saat ini (atau nilai replay).", look:"Jika token minus, kartu menampilkan perkiraan berapa hari lagi sebelum menggantung." },
   { t:"Tab SENSOR", b:"Kartu kanal V/A/W/Hz dengan status NORMAL/PERIKSA, grafik 24 jam dengan kursor detail, dan peta panas konsumsi 7 hari × 24 jam. Data 24 jam bisa diunduh sebagai CSV; denah 3D sebagai PNG.", look:"Peta panas memakai data agregat per jam — jam sibuk tampak paling gelap." },
@@ -1292,10 +1302,11 @@ const lampBcn = [];
 function applyBeacons() {
   const p = getPlan();
   for (const { d, m } of lampBcn) {
-    const on = !!p.get(d);
-    const hex = !on ? 0x9aa39e : /biru/i.test(d.n) ? 0x3b82f6 : /putih/i.test(d.n) ? 0xf8fafc : 0x16a34a;
+    const un = devUnavail(d); // merah = HA tak terhubung, jangan ditebak est
+    const on = !un && !!p.get(d);
+    const hex = un ? 0xdc2626 : !on ? 0x9aa39e : /biru/i.test(d.n) ? 0x3b82f6 : /putih/i.test(d.n) ? 0xf8fafc : 0x16a34a;
     m.material.color.setHex(hex);
-    m.scale.setScalar(on ? 1 + 0.18 * Math.sin(performance.now()/300) : 1);
+    m.scale.setScalar(on || un ? 1 + 0.18 * Math.sin(performance.now()/300) : 1);
   }
 }
 
@@ -1541,9 +1552,11 @@ function renderRoomPop() {
   const w = devs.reduce((s, d) => s + (plan.get(d) ? d.w : 0), 0);
   const rows = devs.map(d => {
     const on = !!plan.get(d);
-    const ctl = d.ha && S.haOK
+    const un = devUnavail(d);
+    const ctl = un ? `<span class="pill err">UNAVAILABLE</span>`
+      : d.ha && S.haOK
       ? `<button class="tgl" data-eid="${esc(d.ha)}" style="min-height:30px;min-width:70px;font-size:11px">${on ? "MATIKAN" : "NYALAKAN"}</button>`
-      : `<span class="pill ${on ? "on" : "off"}">${on ? "ON" : "OFF"}</span>`;
+      : `<span class="pill ${on ? "on" : "off"}" title="perkiraan (est) — bukan status nyata">${on ? "ON" : "OFF"}</span>`;
     return `<div class="drow"><span>${d.n}</span><span class="dm">${d.ha ? "HA" : "est"}</span><span class="dm mono">${d.w} W</span>${ctl}</div>`;
   }).join("");
   el.innerHTML =
