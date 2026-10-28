@@ -184,8 +184,10 @@ Digital Twin*, tapi semua angka berasal dari PM5350:
 
 - **Tab TWIN**: scene 3D cutaway denah rumah + **titik aliran energi** dari
   meter PLN (kecepatan ∝ beban; **mati standar** — nyalakan via tombol
-  ⚡ ALIRAN, preferensi tersimpan di localStorage), beacon per ruangan
-  (hijau = ada beban nyala), **nama ruangan hanya muncul saat hover**
+  ⚡ ALIRAN, preferensi tersimpan di localStorage), **beacon per lampu**
+  (hijau = lampu nyala dari Home Assistant; Kamar 2 punya dua titik —
+  biru & putih sesuai lampunya; bukan indikator beban),
+  **nama ruangan hanya muncul saat hover**
   (denah bersih; di layar sentuh lewat kartu popup),
   **teknisi mini** yang bisa dikendalikan WASD (gelembung di atas kepala =
   perkiraan watt ruangan), **klik ruangan di denah** → kartu popup perangkat

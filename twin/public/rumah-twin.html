@@ -216,9 +216,10 @@ dl.gloss dd{color:#33403a}
           <div class="lrow"><span class="sw" style="background:#2563eb"></span>Garis biru = jalur kabel meter → ruangan</div>
         </div>
         <div>
-          <div class="lt">BEACON RUANGAN</div>
+          <div class="lt">BEACON LAMPU</div>
           <div class="lrow"><span class="sw" style="background:var(--ok)"></span>Hijau — lampu ruangan NYALA</div>
-          <div class="lrow"><span class="sw" style="background:#9aa39e"></span>Abu — mati / tanpa data HA</div>
+          <div class="lrow"><span class="sw" style="background:#3b82f6"></span>Biru &amp; putih — lampu Kamar 2, warna titik = warna lampunya</div>
+          <div class="lrow"><span class="sw" style="background:#9aa39e"></span>Abu — mati (ini status lampu, bukan beban — beban lihat Monitoring di bawah)</div>
           <div class="lrow"><span class="sw" style="background:var(--teal)"></span>Dua teknisi mini berkeliling — gelembung di atas kepala mereka = perkiraan pemakaian ruangan yang diperiksa</div>
         </div>
         <div style="color:var(--mut)">Klik lantai ruangan → kartu perangkat (toggle HA langsung dari scene). Mode dinding POTONGAN melihat isi rumah. 🎬 SINEMA = kamera orbit otomatis.</div>
@@ -1034,7 +1035,7 @@ $("#btnPng").onclick = () => {
 const TOUR = [
   { t:"Baca scene 3D", b:"Geser untuk memutar, scroll untuk zoom, arahkan kursor ke ruangan untuk melihat namanya, klik lantai ruangan untuk membuka kartu perangkat — lengkap dengan tombol nyalakan/matikan.\n\nRumah adalah cutaway sesuai skema asli 6×10 m: kolom kiri teras → ruang tamu → dapur (pintu langsung tembus), kolom kanan carport → kamar 1 (3×2,5) → KM 1 (3×1) → kamar 2 (3×3,5), plus KM 2 (1,5×0,5) di sudut dapur.", look:"Nama ruangan hanya muncul saat kursor melayang di atasnya (di layar sentuh: lewat kartu popup). Titik biru bergerak = aliran energi dari meter PLN (bisa dinyalakan/matikan lewat tombol ⚡ ALIRAN, standar mati). Dua teknisi mini masuk lewat pintu dan memeriksa tiap ruangan — gelembung di atas kepala mereka menunjukkan perkiraan pemakaian. Tombol 🎬 SINEMA membuat kamera mengorbit otomatis." },
   { t:"Mode dinding & atap", b:"Tombol 🧱 POTONGAN/PENUH mengubah tinggi dinding — mode potongan membuat semua ruangan terlihat dari atas.\n\nTombol 🏠 ATAP menampilkan atap datar transparan.", look:"Pada mode PENUH, bukaan pintu depan tetap terlihat — satu-satunya jalan masuk, tepat menghadap ruang tamu." },
-  { t:"Beacon & status ruangan", b:"Bola di atas tiap ruangan adalah beacon: hijau = lampu ruangan NYALA (dari Home Assistant), abu = mati.\n\nTanpa token HA, status diestimasi dari ambang daya.", look:"Tabel Status Ruangan di bawah scene harus cocok dengan beacon." },
+  { t:"Beacon & status ruangan", b:"Bola di atas tiap ruangan adalah beacon LAMPU: hijau = lampu NYALA, abu = mati (status nyata dari Home Assistant; tanpa token HA diestimasi).\n\nKamar 2 punya dua titik: biru = Lampu Biru, putih = Lampu Putih — jadi kelihatan lampu mana yang nyala.\n\nBukan indikator beban: pemakaian daya lihat di Monitoring Sensor & tabel Status Ruangan di bawah.", look:"Tabel Status Ruangan di bawah scene harus cocok dengan beacon." },
   { t:"Timeline putar ulang", b:"Kartu 'Putar Ulang 24 Jam' menampilkan riwayat daya 24 jam terakhir dari PostgreSQL.\n\nGeser slider atau klik tanda ● untuk melompat ke saat kejadian.", look:"Tanda biru = tegangan menyimpang, oranye = lonjakan beban. Saat replay, seluruh tampilan mengikuti waktu itu." },
   { t:"KPI ber-sparkline", b:"Kartu di bawah timeline: daya, tegangan, arus, frekuensi, kWh hari ini, dan sisa token.\n\nSparkline = 24 jam terakhir, angka = nilai saat ini (atau nilai replay).", look:"Jika token minus, kartu menampilkan perkiraan berapa hari lagi sebelum menggantung." },
   { t:"Tab SENSOR", b:"Kartu kanal V/A/W/Hz dengan status NORMAL/PERIKSA, grafik 24 jam dengan kursor detail, dan peta panas konsumsi 7 hari × 24 jam. Data 24 jam bisa diunduh sebagai CSV; denah 3D sebagai PNG.", look:"Peta panas memakai data agregat per jam — jam sibuk tampak paling gelap." },
@@ -1273,19 +1274,28 @@ function applyWindows() {
   }
 }
 
-// beacon ruangan
-const beacons = {};
-for (const key of ["teras","rt","km1","kamar1","dapur","km2","kamar2"]) {
-  const r = ROOMS.find(v => v.id === key);
-  const b = new THREE.Mesh(new THREE.SphereGeometry(0.13, 16, 12), new THREE.MeshBasicMaterial({ color:0x9aa39e }));
-  b.position.set((r.x1 + r.x2)/2 - CX, 2.1, (r.z1 + r.z2)/2 - CZ);
-  scene.add(b); beacons[key] = b;
+// beacon LAMPU — 1 titik per lampu (bukan indikator beban); Kamar 2 = 2 titik: biru & putih
+const lampBcn = [];
+{
+  const byRoom = {};
+  for (const d of DEVICES) if (/^lampu/i.test(d.n)) (byRoom[d.room] ??= []).push(d);
+  for (const [key, ds] of Object.entries(byRoom)) {
+    const r = ROOMS.find(v => v.id === key);
+    const cx = (r.x1 + r.x2)/2 - CX, cz = (r.z1 + r.z2)/2 - CZ;
+    ds.forEach((d, i) => {
+      const b = new THREE.Mesh(new THREE.SphereGeometry(0.13, 16, 12), new THREE.MeshBasicMaterial({ color:0x9aa39e }));
+      b.position.set(cx + (ds.length > 1 ? (i - (ds.length - 1)/2) * 0.42 : 0), 2.1, cz);
+      scene.add(b); lampBcn.push({ d, m: b });
+    });
+  }
 }
 function applyBeacons() {
-  for (const key of Object.keys(beacons)) {
-    const on = roomOn(key);
-    beacons[key].material.color.setHex(on ? 0x16a34a : 0x9aa39e);
-    beacons[key].scale.setScalar(on ? 1 + 0.18 * Math.sin(performance.now()/300) : 1);
+  const p = getPlan();
+  for (const { d, m } of lampBcn) {
+    const on = !!p.get(d);
+    const hex = !on ? 0x9aa39e : /biru/i.test(d.n) ? 0x3b82f6 : /putih/i.test(d.n) ? 0xf8fafc : 0x16a34a;
+    m.material.color.setHex(hex);
+    m.scale.setScalar(on ? 1 + 0.18 * Math.sin(performance.now()/300) : 1);
   }
 }
 
@@ -1571,7 +1581,7 @@ renderer.domElement.addEventListener("pointerup", e => {
   if (hit?.object.userData.room) {
     const rm = hit.object.userData.room;
     popRoom = rm.id; renderRoomPop(); updFloorHi();
-    const on = ROOM_KEYS[rm.id] ? roomOn(rm.id) : null;
+    const on = ROOM_KEYS[rm.id] ? roomLightOn(rm.id) : null;
     $("#story").textContent = `📍 ${rm.n} (${rm.d} m)` + (on != null ? ` — lampu ${on ? "NYALA" : "MATI"}` : " — ruang non-listrik") + ` · beban rumah ${fmt(curPower())} W`;
   } else closeRoomPop();
 });
