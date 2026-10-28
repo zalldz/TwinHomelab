@@ -398,7 +398,7 @@ const S = {
   prev:null, evGates:{},
 };
 const METRICS = {
-  power:    { label:"Daya Aktif",   unit:"W",   key:"power",    d:0, color:"#0e6b6a" },
+  power:    { label:"Daya Aktif",   unit:"W",   key:"power",    d:2, color:"#0e6b6a" },
   voltage:  { label:"Tegangan",     unit:"V",   key:"voltage",  d:1, color:"#1d5fa8" },
   current:  { label:"Arus",         unit:"A",   key:"current",  d:2, color:"#b45309" },
   frequency:{ label:"Frekuensi",    unit:"Hz",  key:"frequency",d:2, color:"#7c3aed" },
@@ -420,7 +420,7 @@ function curVolt() {
 function updHeader() {
   const p = curPower(), age = Date.now() - S.lastAt;
   const el = $("#hPln");
-  el.textContent = `PLN ${fmt(p)} W`;
+  el.textContent = `PLN ${fmt(p, 2)} W`;
   el.className = "chip " + (age < 60000 || S.replay.on ? "ok" : "err");
   const bal = S.summary?.token?.balance_kwh;
   const tk = $("#hTok");
@@ -431,18 +431,23 @@ function updHeader() {
 }
 
 /* ==================== SSE LIVE ==================== */
+// MQTT pm/json mengirim daya dalam kW (register 3053) — UI seragam pakai W.
+function normPower(d) {
+  if (!d || d.power == null || !isFinite(d.power)) return d;
+  return { ...d, power: d.power * 1000 };
+}
 const ev = new EventSource("/api/live");
 ev.onmessage = (m) => {
   let msg; try { msg = JSON.parse(m.data); } catch { return; }
   if (msg.type === "hello" || msg.type === "status") {
     if (msg.mqtt) updHeader();
-    if (msg.type === "hello" && msg.data) { S.last = msg.data; S.lastAt = Date.now() - (msg.age_ms || 0); }
+    if (msg.type === "hello" && msg.data) { S.last = normPower(msg.data); S.lastAt = Date.now() - (msg.age_ms || 0); }
     return;
   }
   if (msg.type === "ping") return;
   if (msg.type === "reading" && S.playing) {
     S.prev = S.last;
-    S.last = msg.data; S.lastAt = Date.now();
+    S.last = normPower(msg.data); S.lastAt = Date.now();
     detectEvents(S.prev, S.last);
     updHeader(); updStory();
   }
@@ -487,7 +492,7 @@ pushEv("ok", "Twin dibuka — menunggu pembacaan meter pertama…");
 
 /* ==================== DATA FETCH ==================== */
 async function pullSummary() {
-  try { S.summary = await (await fetch("/api/summary")).json(); updHeader(); renderKpi(); renderCtrl(); updStory(); }
+  try { S.summary = await (await fetch("/api/summary")).json(); if (S.summary?.live) S.summary.live = normPower(S.summary.live); updHeader(); renderKpi(); renderCtrl(); updStory(); }
   catch { /* offline */ }
 }
 async function pullHist() {
@@ -607,7 +612,7 @@ function renderKpi() {
   const vNow = curVolt();
   const daysLeft = bal != null && rp ? bal / (rp / 1000 * 24) : null;
   const cards = [
-    { lb:"Daya sekarang", v:`${fmt(live?.power ?? curPower())} W`, sub: ps ? `min ${fmt(ps.today_min_w)} · maks ${fmt(ps.today_max_w)} W` : "live PM5350", sp: spark(h?.power) },
+    { lb:"Daya sekarang", v:`${fmt(live?.power ?? curPower(), 2)} W`, sub: ps ? `min ${fmt(ps.today_min_w)} · maks ${fmt(ps.today_max_w)} W` : "live PM5350", sp: spark(h?.power) },
     { lb:"Tegangan", v:`${fmt(vNow, 1)} V`, sub: vNow == null ? "" : vNow < 200 || vNow > 240 ? "⚠ di luar 200–240 V" : "normal (200–240 V)", sp: spark(h?.voltage, 64, 24, "#1d5fa8") },
     { lb:"Arus", v:`${fmt(live?.current, 2)} A`, sub:"fasa tunggal", sp: spark(h?.current, 64, 24, "#b45309") },
     { lb:"Frekuensi", v:`${fmt(live?.frequency, 2)} Hz`, sub:" nominal 50 Hz", sp: spark(h?.frequency, 64, 24, "#7c3aed") },
