@@ -184,20 +184,30 @@ Digital Twin*, tapi semua angka berasal dari PM5350:
 
 - **Tab TWIN**: scene 3D cutaway denah rumah + **titik aliran energi** dari
   meter PLN (kecepatan ∝ beban), beacon per ruangan (hijau = ada beban nyala),
-  **dua teknisi mini** yang masuk lewat pintu dan berkeliling memeriksa
-  pemakaian (gelembung di atas kepala = perkiraan watt ruangan yang diperiksa),
-  storyline naratif, **putar ulang 24 jam** (scrubber + tanda kejadian
-  sag/swell/lonjakan), KPI ber-sparkline, dan log kejadian real-time
-  (deteksi sag/swell/frekuensi/lonjakan/reset meter dari SSE).
+  **teknisi mini** yang bisa dikendalikan WASD (gelembung di atas kepala =
+  perkiraan watt ruangan), **klik ruangan di denah** → kartu popup perangkat
+  ruangan itu + toggle Home Assistant langsung dari scene (lantai ruangan
+  terpilih disorot teal), **🎬 SINEMA** (kamera orbit otomatis), sudut
+  DEPAN/ISO/ATAS, **putar ulang 24 jam** (scrubber + tanda kejadian
+  sag/swell/lonjakan), KPI ber-sparkline (**▲▼ kWh vs kemarin**), dan log
+  kejadian real-time (deteksi sag/swell/frekuensi/lonjakan/reset meter dari
+  SSE).
 - **Tab SENSOR**: kartu kanal V/A/W/Hz (status NORMAL/PERIKSA), grafik 24 jam
-  dengan kursor detail, peta panas konsumsi 7×24 jam.
-- **Tab KENDALI**: toggle perangkat Home Assistant, isi token / set saldo,
-  tarif listrik (tersimpan di localStorage).
+  dengan kursor detail, peta panas konsumsi 7×24 jam, **⬇ CSV 24 jam** dan
+  **📷 PNG denah** (render frame terkini).
+- **Kendali & Token** (di bawah denah): toggle perangkat Home Assistant,
+  isi token / set saldo, tarif listrik (tersimpan di localStorage), dan
+  **🧮 simulasi biaya perangkat** (pilih perangkat / watt kustom + jam pakai →
+  kWh & rupiah per hari/bulan, porsi terhadap rata-rata harian, dan
+  perkiraan berapa hari sisa token cukup).
 - **Status Ruangan & Beban**: rincian perangkat per ruangan (lampu, kipas,
   blower, kulkas, magiccom, mesincuci, mesin air, AC — watt sesuai instalasi
   asli). Perangkat yang punya entity HA mengikuti status nyata; sisanya
   dialokasikan dari daya terukur (est).
-- **Tab PANDUAN**: tur 8 langkah + glosarium.
+- **❓ BANTUAN** (header): modal panduan tur + glosarium — tersembunyi agar
+  layar tetap lapang.
+- **Ringan**: satu file HTML, nol dependensi/aset tambahan (vanilla JS);
+  render 3D dijeda saat tab tersembunyi dan resize di-debounce.
 
 ---
 
