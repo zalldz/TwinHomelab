@@ -84,6 +84,7 @@ h2{font-size:15px}h3{font-size:15px}
 .roompop .x{min-width:28px;min-height:28px;border:none;border-radius:7px;background:#e3e7e4;color:#33403a;font-weight:700;cursor:pointer}
 .roompop .drow{padding-left:0}
 .ovl-btn2.cine{background:var(--teal)}
+.ovl-btn2.on{background:var(--teal)}
 /* kalkulator simulasi biaya */
 .simout{margin-top:10px;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .simrow{display:flex;justify-content:space-between;gap:10px;padding:8px 12px;font-size:13px;border-bottom:1px solid #f0f2f0}
@@ -211,7 +212,7 @@ dl.gloss dd{color:#33403a}
       <div class="legend" id="legend" style="display:none">
         <div>
           <div class="lt">ALIRAN ENERGI</div>
-          <div class="lrow"><span class="sw" style="background:#2563eb"></span>Titik bergerak = aliran dari meter PLN (kecepatan ∝ daya)</div>
+          <div class="lrow"><span class="sw" style="background:#2563eb"></span>Titik bergerak = aliran dari meter PLN (kecepatan ∝ daya) — mati standar, nyalakan via ⚡ ALIRAN</div>
           <div class="lrow"><span class="sw" style="background:#2563eb"></span>Garis biru = jalur kabel meter → ruangan</div>
         </div>
         <div>
@@ -230,6 +231,7 @@ dl.gloss dd{color:#33403a}
       <button class="ovl-btn2" data-view="iso">ISO</button>
       <button class="ovl-btn2" data-view="atas">ATAS</button>
       <button class="ovl-btn2" id="btnCine" title="Kamera mengorbit otomatis">🎬 SINEMA</button>
+      <button class="ovl-btn2" id="btnFlow" title="Tampilkan titik aliran energi dari meter ke ruangan">⚡ ALIRAN</button>
     </div>
     <div class="roompop" id="roomPop" hidden></div>
     <div class="ovl-bl">
@@ -1030,7 +1032,7 @@ $("#btnPng").onclick = () => {
 
 /* ==================== PANDUAN ==================== */
 const TOUR = [
-  { t:"Baca scene 3D", b:"Geser untuk memutar, scroll untuk zoom, klik lantai ruangan untuk membuka kartu perangkat — lengkap dengan tombol nyalakan/matikan.\n\nRumah adalah cutaway sesuai skema asli 6×10 m: kolom kiri teras → ruang tamu → dapur (pintu langsung tembus), kolom kanan carport → kamar 1 (3×2,5) → KM 1 (3×1) → kamar 2 (3×3,5), plus KM 2 (1,5×0,5) di sudut dapur.", look:"Titik biru bergerak = aliran energi dari meter PLN. Dua teknisi mini masuk lewat pintu dan memeriksa tiap ruangan — gelembung di atas kepala mereka menunjukkan perkiraan pemakaian. Tombol 🎬 SINEMA membuat kamera mengorbit otomatis." },
+  { t:"Baca scene 3D", b:"Geser untuk memutar, scroll untuk zoom, klik lantai ruangan untuk membuka kartu perangkat — lengkap dengan tombol nyalakan/matikan.\n\nRumah adalah cutaway sesuai skema asli 6×10 m: kolom kiri teras → ruang tamu → dapur (pintu langsung tembus), kolom kanan carport → kamar 1 (3×2,5) → KM 1 (3×1) → kamar 2 (3×3,5), plus KM 2 (1,5×0,5) di sudut dapur.", look:"Titik biru bergerak = aliran energi dari meter PLN (bisa dinyalakan/matikan lewat tombol ⚡ ALIRAN, standar mati). Dua teknisi mini masuk lewat pintu dan memeriksa tiap ruangan — gelembung di atas kepala mereka menunjukkan perkiraan pemakaian. Tombol 🎬 SINEMA membuat kamera mengorbit otomatis." },
   { t:"Mode dinding & atap", b:"Tombol 🧱 POTONGAN/PENUH mengubah tinggi dinding — mode potongan membuat semua ruangan terlihat dari atas.\n\nTombol 🏠 ATAP menampilkan atap datar transparan.", look:"Pada mode PENUH, bukaan pintu depan tetap terlihat — satu-satunya jalan masuk, tepat menghadap ruang tamu." },
   { t:"Beacon & status ruangan", b:"Bola di atas tiap ruangan adalah beacon: hijau = lampu ruangan NYALA (dari Home Assistant), abu = mati.\n\nTanpa token HA, status diestimasi dari ambang daya.", look:"Tabel Status Ruangan di bawah scene harus cocok dengan beacon." },
   { t:"Timeline putar ulang", b:"Kartu 'Putar Ulang 24 Jam' menampilkan riwayat daya 24 jam terakhir dari PostgreSQL.\n\nGeser slider atau klik tanda ● untuk melompat ke saat kejadian.", look:"Tanda biru = tegangan menyimpang, oranye = lonjakan beban. Saat replay, seluruh tampilan mengikuti waktu itu." },
@@ -1227,6 +1229,19 @@ btnCine.onclick = () => {
   btnCine.classList.toggle("cine", controls.autoRotate);
   btnCine.textContent = controls.autoRotate ? "🎬 SINEMA: ON" : "🎬 SINEMA";
 };
+// aliran energi (dot biru) — default MATI agar denah bersih; preferensi tersimpan
+let flowShow = localStorage.getItem("ht.flows") === "1";
+const btnFlow = $("#btnFlow");
+function applyFlowBtn() {
+  btnFlow.classList.toggle("on", flowShow);
+  btnFlow.textContent = flowShow ? "⚡ ALIRAN: ON" : "⚡ ALIRAN";
+}
+btnFlow.onclick = () => {
+  flowShow = !flowShow;
+  localStorage.setItem("ht.flows", flowShow ? "1" : "0");
+  applyFlowBtn();
+};
+applyFlowBtn();
 
 // jendela glow + lampu ruangan
 const winGroup = new THREE.Group(); scene.add(winGroup);
@@ -1351,6 +1366,8 @@ function applyFlows(dt) {
   const p = curPower() ?? 0;
   const speed = 0.25 + Math.min(1.6, p / 900);
   for (const f of flows) {
+    if (!flowShow) { f.line.visible = false; for (const d of f.dots) d.visible = false; continue; }
+    f.line.visible = true;
     const on = roomOn(f.key);
     const vis = on && p > 5;
     f.line.material.opacity = vis ? 0.35 : 0.1;

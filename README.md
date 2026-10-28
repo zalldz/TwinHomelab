@@ -183,7 +183,9 @@ Dashboard twin gaya industrial (Three.js + IBM Plex, tanpa build step) dengan
 Digital Twin*, tapi semua angka berasal dari PM5350:
 
 - **Tab TWIN**: scene 3D cutaway denah rumah + **titik aliran energi** dari
-  meter PLN (kecepatan ∝ beban), beacon per ruangan (hijau = ada beban nyala),
+  meter PLN (kecepatan ∝ beban; **mati standar** — nyalakan via tombol
+  ⚡ ALIRAN, preferensi tersimpan di localStorage), beacon per ruangan
+  (hijau = ada beban nyala),
   **teknisi mini** yang bisa dikendalikan WASD (gelembung di atas kepala =
   perkiraan watt ruangan), **klik ruangan di denah** → kartu popup perangkat
   ruangan itu + toggle Home Assistant langsung dari scene (lantai ruangan
