@@ -213,6 +213,16 @@ Digital Twin*, tapi semua angka berasal dari PM5350:
   layar tetap lapang.
 - **Ringan**: satu file HTML, nol dependensi/aset tambahan (vanilla JS);
   render 3D dijeda saat tab tersembunyi dan resize di-debounce.
+- **Keandalan data**: first-paint instan dari `/api/summary` (tak menunggu
+  SSE pertama), chip MQTT tampil `PUTUS ↻` saat EventSource reconnect,
+  judul tab menampilkan daya live, log kejadian bertahan reload
+  (localStorage, 40 terakhir), dan index replay di-clamp saat data
+  24 jam diperbarui.
+- **Kejujuran estimasi**: alokasi `est` tidak pernah melebihi daya terukur
+  (kulkas ikut dialokasikan dari sisa daya, bukan selalu-on); tabel
+  Status Ruangan menampilkan peringatan bila total est meleset jauh
+  dari daya live (mis. meter tertinggal setelah toggle). KPI kWh hari
+  ini memuat proyeksi akhir hari dari laju pemakaian.
 
 ---
 

@@ -27,6 +27,7 @@ window.addEventListener("DOMContentLoaded", () => {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>House Power Twin — PM5350</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%230e6b6a' d='M13 2 4.5 13.5H11L9.5 22 19 9.5h-6.5z'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
 <style>
 :root{--ink:#1d2327;--paper:#eef0ee;--card:#fff;--line:#d5dad6;--teal:#0e6b6a;--teal-d:#094948;
@@ -43,10 +44,6 @@ button:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
 .brand{display:flex;align-items:center;gap:12px;flex:1 1 260px;min-width:0}
 .brand .t1{font-weight:700;font-size:16px}
 .brand .t2{font-size:12px;color:#aab3ae}
-.tabs{display:flex;gap:4px}
-.tabs button{min-height:44px;padding:0 10px;border-radius:8px;border:none;display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600}
-.tabs button[aria-current="page"]{background:#f2f4f2;color:var(--ink)}
-.tabs button:not([aria-current="page"]){background:transparent;color:#c8d0cb}
 .hchips{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .chip{font-size:13px;font-weight:600;padding:7px 10px;border-radius:6px;background:#2b3237}
 .chip.ok{background:#dcfce7;color:#14532d}
@@ -431,7 +428,7 @@ const S = {
   summary:null, hist:null, hourly:null,
   haEntities:null, haOK:null,
   events:[], logFilter:"all",
-  replay:{ on:false, i:0 },
+  replay:{ on:false, i:0 }, sseErr:false,
   metric:"power", tariff:+(localStorage.getItem("ht.tariff") || 1444.7),
   prev:null, evGates:{},
 };
@@ -464,8 +461,11 @@ function updHeader() {
   const tk = $("#hTok");
   tk.textContent = `Token ${fmt(bal, 1)} kWh`;
   tk.className = "chip " + (bal == null ? "" : bal < 0 ? "wrn" : "ok");
-  $("#hMqtt").textContent = "MQTT " + (S.lastAt && age < 60000 ? "LIVE" : "…");
+  const mq = $("#hMqtt");
+  mq.textContent = "MQTT " + (S.sseErr ? "PUTUS ↻" : S.lastAt && age < 60000 ? "LIVE" : "…");
+  mq.className = "chip" + (S.sseErr ? " err" : "");
   $("#hAge").textContent = "data: " + (age < 60000 ? `${(age/1000).toFixed(0)} s lalu` : S.lastAt ? `${(age/60000).toFixed(0)} mnt lalu` : "menunggu");
+  document.title = p != null ? `⚡ ${fmt(p)} W — House Power Twin` : "House Power Twin — PM5350";
 }
 
 /* ==================== SSE LIVE ==================== */
@@ -475,6 +475,8 @@ function normPower(d) {
   return { ...d, power: d.power * 1000 };
 }
 const ev = new EventSource("/api/live");
+ev.onopen  = () => { S.sseErr = false; updHeader(); };
+ev.onerror = () => { S.sseErr = true;  updHeader(); }; // EventSource reconnect otomatis
 ev.onmessage = (m) => {
   let msg; try { msg = JSON.parse(m.data); } catch { return; }
   if (msg.type === "hello" || msg.type === "status") {
@@ -494,7 +496,8 @@ ev.onmessage = (m) => {
 /* deteksi kejadian (throttle per jenis 90 s) */
 function pushEv(kind, text) {
   S.events.unshift({ t: Date.now(), kind, text });
-  if (S.events.length > 80) S.events.length = 80;
+  if (S.events.length > 40) S.events.length = 40;
+  try { localStorage.setItem("ht.events", JSON.stringify(S.events)); } catch { }
   renderLog();
 }
 function gate(key, ms = 90000) {
@@ -517,7 +520,7 @@ function renderLog() {
     `<button class="logrow" data-t="${e.t}"><span class="mono" style="font-size:12px;color:var(--mut2);white-space:nowrap;padding-top:1px">${hm(e.t)}</span>` +
     `<span class="dot" style="background:${e.kind === "err" ? "var(--err)" : e.kind === "warn" ? "#d97706" : "var(--ok)"};margin-top:4px"></span>` +
     `<span style="line-height:1.4;overflow-wrap:anywhere;text-align:left">${esc(e.text)}</span></button>`).join("")
-    : `<div style="padding:12px 4px;font-size:13px;color:var(--mut2)">Belum ada kejadian${S.logFilter === "warn" ? " peringatan" : ""} sejak halaman dibuka.</div>`;
+    : `<div style="padding:12px 4px;font-size:13px;color:var(--mut2)">Belum ada kejadian${S.logFilter === "warn" ? " peringatan" : ""} (log tersimpan di browser ini, 40 terakhir).</div>`;
 }
 $("#log").addEventListener("click", e => { /* baris log tidak perlu aksi */ });
 $("#logFilters").addEventListener("click", e => {
@@ -526,11 +529,24 @@ $("#logFilters").addEventListener("click", e => {
   $("#logFilters").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b));
   renderLog();
 });
+// pulihkan log kejadian sesi sebelumnya (maks 40, tersimpan di browser)
+try {
+  const old = JSON.parse(localStorage.getItem("ht.events") || "[]");
+  if (Array.isArray(old)) S.events.push(...old.filter(e => e && e.t && e.text).slice(0, 40));
+} catch { }
 pushEv("ok", "Twin dibuka — menunggu pembacaan meter pertama…");
 
 /* ==================== DATA FETCH ==================== */
 async function pullSummary() {
-  try { S.summary = await (await fetch("/api/summary")).json(); if (S.summary?.live) S.summary.live = normPower(S.summary.live); updHeader(); renderKpi(); renderCtrl(); updStory(); }
+  try {
+    S.summary = await (await fetch("/api/summary")).json();
+    if (S.summary?.live) {
+      S.summary.live = normPower(S.summary.live);
+      // first-paint: pakai live dari server sebelum SSE menyampaikan pembacaan pertama
+      if (!S.lastAt) { S.last = S.summary.live; S.lastAt = Date.now() - (S.summary.live_age_ms || 0); }
+    }
+    updHeader(); renderKpi(); renderCtrl(); updStory();
+  }
   catch { /* offline */ }
 }
 async function pullHist() {
@@ -589,6 +605,7 @@ function histEvents() {
 }
 function buildTimeline() {
   const s = S.hist.series, n = s.t.length;
+  if (S.replay.on) S.replay.i = Math.min(S.replay.i, n - 1); // data baru (tiap 5 mnt) bisa lebih pendek
   const r = $("#tlRange"); r.max = n - 1;
   $("#tlT0").textContent = dhm(s.t[0]);
   $("#tlT1").textContent = dhm(s.t[n-1]);
@@ -659,6 +676,10 @@ function renderKpi() {
     { lb:"Frekuensi", v:`${fmt(live?.frequency, 2)} Hz`, sub:" nominal 50 Hz", sp: spark(h?.frequency, 64, 24, "#7c3aed") },
     { lb:"kWh hari ini", v: fmt(kwhToday, 2), sub: kwhToday != null
         ? `≈ Rp ${fmt(kwhToday * tar)}` + (kwhYest > 0.001 ? ` · ${kwhToday >= kwhYest ? "▲" : "▼"}${fmt(Math.abs(kwhToday - kwhYest) / kwhYest * 100, 0)}% vs kemarin` : "")
+          + (() => { // proyeksi akhir hari dari laju pemakaian sejauh ini
+              const frac = ((Date.now() + WIB) % 86400e3) / 86400e3;
+              return frac > 0.05 ? ` · proyeksi ≈ ${fmt(kwhToday / frac, 1)} kWh` : "";
+            })()
         : "agregat per jam", sp:"" },
     { lb:"Sisa token", v:`${fmt(bal, 1)} kWh`, sub: bal == null ? "" : bal < 0 ? `⚠ minus — ≈ ${fmt(daysLeft,1)} hari` : daysLeft != null ? `≈ ${fmt(daysLeft,1)} hari lagi` : "", sp:"" },
   ];
@@ -750,7 +771,9 @@ function haOnFor(key) {
   return false;
 }
 // Alokasi beban: perangkat ber-HA mengikuti status nyata; sisanya dinyalakan
-// greedy agar total mendekati daya terukur. Kulkas selalu dianggap nyala (kompresor siklus).
+// greedy agar total mendekati daya terukur (tanpa melebihinya). Kulkas nyala
+// bila daya mencukupi (kompresor siklus — saat beban rumah < 300 W diasumsikan
+// sedang off-cycle).
 function estPlan() {
   const plan = new Map();
   let acc = 0;
@@ -761,7 +784,6 @@ function estPlan() {
   }
   let rem = Math.max(0, (curPower() ?? 0) - acc);
   for (const d of DEVICES.filter(x => !plan.has(x)).sort((a,b) => b.w - a.w)) {
-    if (d.n === "Kulkas") { plan.set(d, true); continue; }
     if (d.w > 0 && rem >= d.w) { plan.set(d, true); rem -= d.w; }
     else plan.set(d, false);
   }
@@ -819,7 +841,12 @@ function renderRooms() {
   `<div class="roomrow" style="border-bottom:none;margin-top:4px"><span class="dot" style="background:#2563eb"></span>` +
   `<span class="nm"><strong>Total estimasi</strong></span>` +
   `<span class="dm mono">${fmt(DEVICES.reduce((s, d) => s + (plan.get(d) ? d.w : 0), 0))} W</span>` +
-  `<span class="pill off">live ${fmt(curPower())} W</span></div>`;
+  `<span class="pill off">live ${fmt(curPower())} W</span></div>` +
+  (() => { // audit kejujuran twin: selisih besar = est meleset / ada perangkat tak terdaftar
+    const est = DEVICES.reduce((s, d) => s + (plan.get(d) ? d.w : 0), 0), live = curPower();
+    if (live == null || live < 20 || Math.abs(live - est) <= Math.max(60, live * 0.15)) return "";
+    return `<div style="margin-top:6px;padding:6px 10px;border-radius:8px;background:#fef3c7;color:#78350f;font-size:12px">⚠ Selisih ${fmt(live - est)} W dari daya terukur — perkiraan est meleset atau ada perangkat tak terdaftar.</div>`;
+  })();
 }
 renderRooms();
 
