@@ -236,7 +236,7 @@ dl.gloss dd{color:#33403a}
     <div class="roompop" id="roomPop" hidden></div>
     <div class="ovl-bl">
       <div class="story" id="story">Menyambungkan data…</div>
-      <div class="draghint">Geser = putar · scroll = zoom · <b>WASD</b> = teknisi teal · klik lantai ruangan = kartu perangkat</div>
+      <div class="draghint">Geser = putar · scroll = zoom · <b>WASD</b> = teknisi teal · hover ruangan = nama muncul · klik lantai = kartu perangkat</div>
     </div>
   </div>
 
@@ -1032,7 +1032,7 @@ $("#btnPng").onclick = () => {
 
 /* ==================== PANDUAN ==================== */
 const TOUR = [
-  { t:"Baca scene 3D", b:"Geser untuk memutar, scroll untuk zoom, klik lantai ruangan untuk membuka kartu perangkat — lengkap dengan tombol nyalakan/matikan.\n\nRumah adalah cutaway sesuai skema asli 6×10 m: kolom kiri teras → ruang tamu → dapur (pintu langsung tembus), kolom kanan carport → kamar 1 (3×2,5) → KM 1 (3×1) → kamar 2 (3×3,5), plus KM 2 (1,5×0,5) di sudut dapur.", look:"Titik biru bergerak = aliran energi dari meter PLN (bisa dinyalakan/matikan lewat tombol ⚡ ALIRAN, standar mati). Dua teknisi mini masuk lewat pintu dan memeriksa tiap ruangan — gelembung di atas kepala mereka menunjukkan perkiraan pemakaian. Tombol 🎬 SINEMA membuat kamera mengorbit otomatis." },
+  { t:"Baca scene 3D", b:"Geser untuk memutar, scroll untuk zoom, arahkan kursor ke ruangan untuk melihat namanya, klik lantai ruangan untuk membuka kartu perangkat — lengkap dengan tombol nyalakan/matikan.\n\nRumah adalah cutaway sesuai skema asli 6×10 m: kolom kiri teras → ruang tamu → dapur (pintu langsung tembus), kolom kanan carport → kamar 1 (3×2,5) → KM 1 (3×1) → kamar 2 (3×3,5), plus KM 2 (1,5×0,5) di sudut dapur.", look:"Nama ruangan hanya muncul saat kursor melayang di atasnya (di layar sentuh: lewat kartu popup). Titik biru bergerak = aliran energi dari meter PLN (bisa dinyalakan/matikan lewat tombol ⚡ ALIRAN, standar mati). Dua teknisi mini masuk lewat pintu dan memeriksa tiap ruangan — gelembung di atas kepala mereka menunjukkan perkiraan pemakaian. Tombol 🎬 SINEMA membuat kamera mengorbit otomatis." },
   { t:"Mode dinding & atap", b:"Tombol 🧱 POTONGAN/PENUH mengubah tinggi dinding — mode potongan membuat semua ruangan terlihat dari atas.\n\nTombol 🏠 ATAP menampilkan atap datar transparan.", look:"Pada mode PENUH, bukaan pintu depan tetap terlihat — satu-satunya jalan masuk, tepat menghadap ruang tamu." },
   { t:"Beacon & status ruangan", b:"Bola di atas tiap ruangan adalah beacon: hijau = lampu ruangan NYALA (dari Home Assistant), abu = mati.\n\nTanpa token HA, status diestimasi dari ambang daya.", look:"Tabel Status Ruangan di bawah scene harus cocok dengan beacon." },
   { t:"Timeline putar ulang", b:"Kartu 'Putar Ulang 24 Jam' menampilkan riwayat daya 24 jam terakhir dari PostgreSQL.\n\nGeser slider atau klik tanda ● untuk melompat ke saat kejadian.", look:"Tanda biru = tegangan menyimpang, oranye = lonjakan beban. Saat replay, seluruh tampilan mengikuti waktu itu." },
@@ -1335,13 +1335,16 @@ function makeLabel(text, color = "#dfe6ff", px = 15, sub = null) {
   sp.scale.set(w/90, h/90, 1);
   return sp;
 }
+// label ruangan: tersembunyi standar — muncul hanya saat kursor hover ruangannya
+const roomLbls = new Map();
 for (const r of ROOMS) {
   const lbl = makeLabel(r.n, "#dfe6ff", 14, r.d + " m");
   lbl.position.set((r.x1 + r.x2)/2 - CX, 0.85, (r.z1 + r.z2)/2 - CZ);
-  scene.add(lbl);
+  lbl.visible = false;
+  scene.add(lbl); roomLbls.set(r.id, lbl);
 }
 const lblEye = makeLabel("pandangan tembus: pintu → dapur", "#7dd3fc", 11);
-lblEye.position.set(4.5 - CX, 0.5, 6.25 - CZ); lblEye.scale.multiplyScalar(0.85); scene.add(lblEye);
+lblEye.position.set(4.5 - CX, 0.5, 6.25 - CZ); lblEye.scale.multiplyScalar(0.85); lblEye.visible = false; scene.add(lblEye);
 
 // aliran energi: titik biru dari meter ke ruangan aktif
 const flows = [];
@@ -1520,9 +1523,9 @@ applySky(); setInterval(applySky, 60000);
 let popRoom = null;
 function renderRoomPop() {
   const el = $("#roomPop"); if (!el) return;
-  if (!popRoom) { el.hidden = true; return; }
+  if (!popRoom) { el.hidden = true; updLbls(); return; }
   const r = ROOMS.find(v => v.id === popRoom);
-  if (!r) { popRoom = null; el.hidden = true; updFloorHi(); return; }
+  if (!r) { popRoom = null; el.hidden = true; updFloorHi(); updLbls(); return; }
   const plan = getPlan();
   const devs = DEVICES.filter(d => d.room === popRoom);
   const w = devs.reduce((s, d) => s + (plan.get(d) ? d.w : 0), 0);
@@ -1540,6 +1543,7 @@ function renderRoomPop() {
       ? `Total ruangan <strong class="mono">${fmt(w)} W</strong> · rumah <strong class="mono">${fmt(curPower(), 2)} W</strong>`
       : "Ruang tanpa perangkat listrik terdaftar."}</div>` + rows;
   el.hidden = false;
+  updLbls(); // label ruangan mengikuti status popup (tampil selama popup terbuka)
 }
 function updFloorHi() { // lantai ruangan terpilih disorot teal
   for (const m of floorMeshes) {
@@ -1571,6 +1575,24 @@ renderer.domElement.addEventListener("pointerup", e => {
     $("#story").textContent = `📍 ${rm.n} (${rm.d} m)` + (on != null ? ` — lampu ${on ? "NYALA" : "MATI"}` : " — ruang non-listrik") + ` · beban rumah ${fmt(curPower())} W`;
   } else closeRoomPop();
 });
+
+// hover: tampilkan hanya nama ruangan yang disentuh kursor (+ label tetap tampil selama popupnya terbuka)
+let hoverRoom = null;
+function updLbls() {
+  for (const [id, l] of roomLbls) l.visible = id === hoverRoom || id === popRoom;
+  lblEye.visible = hoverRoom === "dapur" || popRoom === "dapur";
+}
+renderer.domElement.addEventListener("pointermove", e => {
+  if (e.pointerType === "touch") return; // layar sentuh: nama ruangan tampil di kartu popup saat tap
+  const r = renderer.domElement.getBoundingClientRect();
+  ptr.set((e.clientX - r.left)/r.width * 2 - 1, -(e.clientY - r.top)/r.height * 2 + 1);
+  ray.setFromCamera(ptr, camera);
+  const hit = ray.intersectObjects(floorMeshes)[0];
+  hoverRoom = hit?.object.userData.room?.id ?? null;
+  renderer.domElement.style.cursor = hoverRoom ? "pointer" : "";
+  updLbls();
+});
+renderer.domElement.addEventListener("pointerleave", () => { hoverRoom = null; renderer.domElement.style.cursor = ""; updLbls(); });
 
 // resize + loop
 function resize() {
