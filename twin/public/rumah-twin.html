@@ -89,7 +89,7 @@ h2{font-size:15px}h3{font-size:15px}
 .simrow .k{color:var(--mut)}
 .simrow .v{font-family:IBM Plex Mono,monospace;font-weight:600}
 /* ---- KPI ---- */
-.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(160px,100%),1fr));gap:10px}
 .kpi{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px}
 .kpi .lb{font-size:12px;color:var(--mut)}
 .kpi .row{display:flex;align-items:flex-end;justify-content:space-between;gap:8px;margin-top:4px}
@@ -160,10 +160,30 @@ input[type=range]{width:100%;height:30px;accent-color:var(--teal);cursor:pointer
 dl.gloss{display:grid;grid-template-columns:minmax(90px,max-content) 1fr;gap:6px 14px;font-size:13px;line-height:1.5}
 dl.gloss dt{font-weight:700;font-family:"IBM Plex Mono",monospace}
 dl.gloss dd{color:#33403a}
+/* ---- modal layanan (iframe) ---- */
+.svcmodal{position:fixed;inset:0;z-index:80;background:rgba(15,20,18,.55);display:flex;align-items:stretch;justify-content:center;padding:4vh 3vw}
+.svcmodal[hidden]{display:none}
+.svcbox{background:#fff;border-radius:14px;overflow:hidden;display:flex;flex-direction:column;width:100%;max-width:1200px;box-shadow:0 24px 60px rgba(0,0,0,.35)}
+.svchead{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line);background:#f7f8f7;flex-wrap:wrap}
+/* ---- responsif mobile ---- */
 @media (max-width:760px){
-  .dt-view{height:70vh}
+  .dt-view{height:72vh}
   .wrap{padding:10px}
   .hdr,.bar{padding-left:12px;padding-right:12px}
+  .hchips{width:100%}
+  .ovl-tr{max-width:calc(100% - 24px)}
+  .ovl-btn2{min-height:34px;padding:0 9px;font-size:12px}
+  .ovl-btn{min-height:32px;padding:0 10px;font-size:11px}
+  .legend{width:236px}
+  .story{font-size:12px;max-width:100%}
+  .draghint{display:none} /* sentuh: cukup story, canvas lega */
+  .roompop{top:52px;width:280px}
+  .svcpop{position:fixed;left:12px;right:12px;top:0;width:auto;max-width:none}
+}
+@media (max-width:430px){
+  .brand .t2{display:none}
+  .chip{font-size:12px;padding:6px 8px}
+  .kpis{grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr))}
 }
 </style>
 <script type="importmap">
@@ -210,6 +230,22 @@ dl.gloss dd{color:#33403a}
 </div>
 
 <div class="wrap">
+
+<!-- ================= MODAL LAYANAN (iframe dalam halaman) ================= -->
+<div class="svcmodal" id="svcModal" hidden>
+  <div class="svcbox">
+    <div class="svchead">
+      <div style="min-width:0;flex:1">
+        <div id="svcMTitle" style="font-weight:700;font-size:14px"></div>
+        <div class="mono" id="svcMUrl" style="font-size:11px;color:var(--mut2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></div>
+      </div>
+      <button class="b2" id="svcMReload" style="min-height:36px" title="Muat ulang">↻</button>
+      <a class="b2" id="svcMOpen" href="#" target="_blank" rel="noopener" style="min-height:36px;display:inline-flex;align-items:center;text-decoration:none;color:var(--ink)" title="Buka di tab baru">↗ TAB BARU</a>
+      <button class="b2" id="svcMClose" style="min-height:36px" title="Tutup">✕</button>
+    </div>
+    <iframe id="svcFrame" style="flex:1;width:100%;border:none;background:#fff" title="Layanan web"></iframe>
+  </div>
+</div>
 
 <!-- ================= TAB TWIN ================= -->
 <section id="tab-twin" class="main">
@@ -284,8 +320,8 @@ dl.gloss dd{color:#33403a}
       <button class="b2" id="btnPng" style="min-height:38px">📷 PNG DENAH</button>
     </div>
   </div>
-  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px" id="chCards"></div>
-  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:12px;align-items:start">
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr));gap:10px" id="chCards"></div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(380px,100%),1fr));gap:12px;align-items:start">
     <div style="display:flex;flex-direction:column;gap:12px;min-width:0">
       <div class="card">
     <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:baseline">
@@ -300,7 +336,7 @@ dl.gloss dd{color:#33403a}
       <div class="card">
     <h3 style="margin:0">Peta Panas Konsumsi — 7 hari × 24 jam</h3>
     <div style="font-size:12px;color:var(--mut)">kWh per jam (WIB) · artefak reset meter sudah difilter sisi server</div>
-    <div class="heat" id="heat"></div>
+    <div style="overflow-x:auto;-webkit-overflow-scrolling:touch"><div class="heat" id="heat" style="min-width:620px"></div></div>
   </div>
     </div>
     <div style="display:flex;flex-direction:column;gap:12px;min-width:0">
@@ -323,7 +359,7 @@ dl.gloss dd{color:#33403a}
     <h2 style="margin:0;font-size:18px">🎚 Kendali &amp; Token</h2>
     <div style="font-size:12px;color:var(--mut);margin-top:2px">Home Assistant REST API · token prabayar via token_manager (penulis tunggal)</div>
   </div>
-  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:12px;align-items:start">
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(380px,100%),1fr));gap:12px;align-items:start">
     <div class="card" style="min-width:0">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
         <h3 style="margin:0">Perangkat Home Assistant</h3>
@@ -591,10 +627,11 @@ const helpModal = $("#helpModal");
 $("#btnHelp").onclick = () => { helpModal.style.display = "flex"; };
 $("#btnHelpClose").onclick = () => { helpModal.style.display = "none"; };
 helpModal.addEventListener("click", (e) => { if (e.target === helpModal) helpModal.style.display = "none"; });
-window.addEventListener("keydown", (e) => { if (e.key === "Escape") { helpModal.style.display = "none"; closeRoomPop(); svcPop.hidden = true; } });
+window.addEventListener("keydown", (e) => { if (e.key === "Escape") { helpModal.style.display = "none"; closeRoomPop(); svcPop.hidden = true; if (!svcModal.hidden) closeSvc(); } });
 
 /* ==================== LAYANAN WEB DI SERVER INI ==================== */
-// ditemukan via scan port lokal (Okt 2026); hostname dinamis agar link jalan dari HP/LAN juga
+// ditemukan via scan port lokal (Okt 2026); hostname dinamis agar link jalan dari HP/LAN juga.
+// ext = layanan yang memblokir iframe (X-Frame-Options SAMEORIGIN) → dibuka tab baru.
 const SVCS = [
   { n:"House Power Twin",   p:4300,  d:"digital twin (halaman ini)", self:true },
   { n:"Token Manager",      p:12345, d:"saldo token prabayar PM5350" },
@@ -602,17 +639,44 @@ const SVCS = [
   { n:"BooHome",            p:8088,  d:"smart home" },
   { n:"Home Miniapp",       p:8090,  d:"miniapp (login)" },
   { n:"Jellyfin",           p:8096,  d:"media server" },
-  { n:"Vaultwarden",        p:8800,  d:"password manager" },
-  { n:"Cockpit",            p:9090,  d:"administrasi server" },
+  { n:"Vaultwarden",        p:8800,  d:"password manager", ext:true },
+  { n:"Cockpit",            p:9090,  d:"administrasi server", ext:true },
 ];
 const svcPop = $("#svcPop");
 {
   const host = esc(location.hostname || "localhost");
-  svcPop.innerHTML = `<div class="lbl">Layanan web di server ini · ${host}</div>` + SVCS.map(s =>
-    `<a href="${s.self ? "/" : "http://" + host + ":" + s.p}" ${s.self ? "" : 'target="_blank" rel="noopener"'}>` +
-    `<span>${s.n}</span><span class="d">${s.d}</span><span class="p">:${s.p}</span></a>`).join("");
+  svcPop.innerHTML = `<div class="lbl">Layanan web di server ini · ${host}</div>` + SVCS.map(s => {
+    const url = s.self ? "/" : "http://" + host + ":" + s.p;
+    const attrs = s.self ? "" : 'target="_blank" rel="noopener"';
+    const frame = !s.self && !s.ext ? ' data-svc="' + s.p + '"' : ""; // klik → modal iframe
+    return `<a href="${url}"${attrs}${frame}>` +
+      `<span>${s.n}${s.ext ? " ↗" : ""}</span><span class="d">${s.d}</span><span class="p">:${s.p}</span></a>`;
+  }).join("");
 }
-$("#btnSvcs").onclick = (e) => { e.stopPropagation(); svcPop.hidden = !svcPop.hidden; };
+const svcModal = $("#svcModal"), svcFrame = $("#svcFrame");
+function openSvc(s) {
+  const url = "http://" + (location.hostname || "localhost") + ":" + s.p;
+  $("#svcMTitle").textContent = s.n;
+  $("#svcMUrl").textContent = url;
+  $("#svcMOpen").href = url;
+  svcFrame.src = url;
+  svcModal.hidden = false;
+}
+function closeSvc() { svcModal.hidden = true; svcFrame.src = "about:blank"; }
+$("#svcMClose").onclick = closeSvc;
+$("#svcMReload").onclick = () => { const u = svcFrame.src; svcFrame.src = "about:blank"; setTimeout(() => { svcFrame.src = u; }, 50); };
+svcModal.addEventListener("click", e => { if (e.target === svcModal) closeSvc(); });
+svcPop.addEventListener("click", e => {
+  const a = e.target.closest("a[data-svc]");
+  if (!a) return;
+  e.preventDefault(); svcPop.hidden = true;
+  openSvc(SVCS.find(s => s.p === +a.dataset.svc));
+});
+$("#btnSvcs").onclick = (e) => {
+  e.stopPropagation(); svcPop.hidden = !svcPop.hidden;
+  // di mobile popover fixed — tempatkan tepat di bawah tombol
+  svcPop.style.top = (svcPop.hidden || !matchMedia("(max-width:760px)").matches) ? "" : $("#btnSvcs").getBoundingClientRect().bottom + 8 + "px";
+};
 svcPop.addEventListener("click", e => e.stopPropagation());
 document.addEventListener("click", e => { if (!svcPop.hidden && !svcPop.contains(e.target)) svcPop.hidden = true; });
 $("#btnLive").onclick = () => {

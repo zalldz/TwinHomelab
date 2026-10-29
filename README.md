@@ -223,6 +223,14 @@ Digital Twin*, tapi semua angka berasal dari PM5350:
   Status Ruangan menampilkan peringatan bila total est meleset jauh
   dari daya live (mis. meter tertinggal setelah toggle). KPI kWh hari
   ini memuat proyeksi akhir hari dari laju pemakaian.
+- **🌐 LAYANAN** (header): daftar web yang berjalan di server ini (Token
+  Manager, BERUS Trading, BooHome, Home Miniapp, Jellyfin, Vaultwarden,
+  Cockpit). Layanan yang mengizinkan iframe terbuka **di dalam modal**
+  (tidak meninggalkan twin, bisa ↻ reload / ↗ tab baru); Vaultwarden &
+  Cockpit memblokir framing (`X-Frame-Options`) sehingga dibuka tab baru.
+- **Responsif mobile**: grid adaptif `minmax(min(...))` (kartu menyusut,
+  tidak meluber), heatmap 7×24 bisa di-scroll horizontal, overlay scene
+  & popover menyesuaikan lebar layar, tinggi 3D 72vh di ponsel.
 
 ---
 
