@@ -178,11 +178,15 @@ untuk screenshot headless.
 
 ### House Power Twin (`/rumah-twin.html`)
 
-Dashboard twin gaya industrial (Three.js + IBM Plex, tanpa build step) dengan
-**data nyata** — bukan simulasi. Terinspirasi mockup *Standby Generator
-Digital Twin*, tapi semua angka berasal dari PM5350:
+Dashboard twin (Three.js + IBM Plex, tanpa build step) dengan **data nyata** —
+bukan simulasi; semua angka berasal dari PM5350. Tata letak terinspirasi
+[Ruang](https://github.com/yugienugraha/ruang): header mono tipis berisi chip
+status yang bisa diklik (PLN, tegangan, token, ruang aktif, HA, sumber data),
+**scene 3D layar penuh**, dan **panel samping ber-tab** — *Statistik*, *Ruang*,
+*Aktivitas*, *Token* (◧ PANEL untuk buka/tutup). Langit siang/malam mengikuti
+jam WIB.
 
-- **Tab TWIN**: scene 3D cutaway denah rumah + **titik aliran energi** dari
+- **Scene 3D**: cutaway cutaway denah rumah + **titik aliran energi** dari
   meter PLN (kecepatan ∝ beban; **mati standar** — nyalakan via tombol
   ⚡ ALIRAN, preferensi tersimpan di localStorage), **beacon per lampu**
   (hijau = lampu nyala dari Home Assistant; Kamar 2 punya dua titik —
@@ -197,15 +201,15 @@ Digital Twin*, tapi semua angka berasal dari PM5350:
   sag/swell/lonjakan), KPI ber-sparkline (**▲▼ kWh vs kemarin**), dan log
   kejadian real-time (deteksi sag/swell/frekuensi/lonjakan/reset meter dari
   SSE).
-- **Tab SENSOR**: kartu kanal V/A/W/Hz (status NORMAL/PERIKSA), grafik 24 jam
+- **Statistik**: kartu kanal V/A/W/Hz (status NORMAL/PERIKSA), grafik 24 jam
   dengan kursor detail, peta panas konsumsi 7×24 jam, **⬇ CSV 24 jam** dan
   **📷 PNG denah** (render frame terkini).
-- **Kendali & Token** (di bawah denah): toggle perangkat Home Assistant,
+- **Token**: toggle perangkat Home Assistant,
   isi token / set saldo, tarif listrik (tersimpan di localStorage), dan
   **🧮 simulasi biaya perangkat** (pilih perangkat / watt kustom + jam pakai →
   kWh & rupiah per hari/bulan, porsi terhadap rata-rata harian, dan
   perkiraan berapa hari sisa token cukup).
-- **Status Ruangan & Beban**: rincian perangkat per ruangan (lampu, kipas,
+- **Ruang**: rincian perangkat per ruangan (lampu, kipas,
   blower, kulkas, magiccom, mesincuci, mesin air, AC — watt sesuai instalasi
   asli). Perangkat yang punya entity HA mengikuti status nyata; sisanya
   dialokasikan dari daya terukur (est).

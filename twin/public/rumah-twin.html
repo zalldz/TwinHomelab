@@ -28,162 +28,214 @@ window.addEventListener("DOMContentLoaded", () => {
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>House Power Twin — PM5350</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%230e6b6a' d='M13 2 4.5 13.5H11L9.5 22 19 9.5h-6.5z'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<script>
+// tema sebelum render pertama (hindari kedip): pilihan user, atau otomatis siang/malam WIB
+(() => {
+  let t = null; try { t = localStorage.getItem("ht.theme"); } catch { }
+  if (t !== "light" && t !== "dark") { const h = new Date(Date.now() + 7 * 3600e3).getUTCHours(); t = h >= 6 && h < 18 ? "light" : "dark"; }
+  document.documentElement.dataset.theme = t;
+})();
+</script>
 <style>
-:root{--ink:#1d2327;--paper:#eef0ee;--card:#fff;--line:#d5dad6;--teal:#0e6b6a;--teal-d:#094948;
-  --yel:#f2b705;--mut:#55605a;--mut2:#6a746f;--ok:#16a34a;--err:#dc2626;--warn:#b45309}
+/* Gaya "mission control" ala Ruang: scene 3D layar penuh, chrome mono tipis, panel ber-tab */
+:root{--bg:#eef0ec;--surf:#ffffff;--surf2:#f4f5f2;--glass:rgba(255,255,255,.93);--ink:#1d2327;--mut:#5d6660;--mut2:#737c76;
+  --line:#d9ddd7;--line2:#eceeea;--teal:#0e6b6a;--acc-bg:#e2f1eb;--acc-ink:#0e5a48;--yel:#f2b705;--ok:#16a34a;--err:#dc2626;--warn:#b45309;
+  --grid:#e3e7e4;--heat0:#eceeea;--shadow:0 6px 20px -12px rgba(20,30,25,.45);--pw:420px;--hh:50px}
+[data-theme=dark]{--bg:#0f1312;--surf:#161b19;--surf2:#1d2321;--glass:rgba(21,26,24,.93);--ink:#e3e8e5;--mut:#9aa59f;--mut2:#7f8a84;
+  --line:#2c3531;--line2:#232b28;--teal:#2f9b84;--acc-bg:#1b3a31;--acc-ink:#94e2c8;--grid:#2c3531;--heat0:#1d2321;--shadow:0 6px 24px -10px rgba(0,0,0,.75)}
 *{box-sizing:border-box;margin:0;padding:0}
-body{background:var(--paper);color:var(--ink);font-family:"IBM Plex Sans",system-ui,sans-serif}
-button{font-family:inherit;cursor:pointer}
-button:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font-family:"IBM Plex Sans",system-ui,sans-serif;overflow:hidden}
+button,select,input{font-family:inherit;color:inherit}
+button{cursor:pointer}
+button:focus-visible,a:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
 .mono{font-family:"IBM Plex Mono",monospace}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
-.root{min-height:100vh;display:flex;flex-direction:column;padding-bottom:0}
-/* ---- header ---- */
-.hdr{display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px;padding:12px 20px;background:var(--ink);color:#f2f4f2}
-.brand{display:flex;align-items:center;gap:12px;flex:1 1 260px;min-width:0}
-.brand .t1{font-weight:700;font-size:16px}
-.brand .t2{font-size:12px;color:#aab3ae}
-.hchips{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.chip{font-size:13px;font-weight:600;padding:7px 10px;border-radius:6px;background:#2b3237}
-.chip.ok{background:#dcfce7;color:#14532d}
-.chip.err{background:#fee2e2;color:#7f1d1d}
-.chip.wrn{background:#fef3c7;color:#78350f}
-/* ---- control bar ---- */
-.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 20px;background:#f7f8f7;border-bottom:1px solid var(--line)}
-.bar .b1{min-height:44px;min-width:96px;padding:0 16px;border-radius:8px;border:none;background:var(--teal);color:#fff;font-weight:600;font-size:14px}
-.bar .b1.paused{background:var(--warn)}
-.bar .b2{min-height:44px;padding:0 14px;border-radius:8px;border:1.5px solid var(--ink);background:#fff;color:var(--ink);font-weight:600;font-size:14px}
-.bar .ghost{min-height:44px;padding:0 14px;border-radius:8px;border:none;background:transparent;color:#33403a;font-size:14px;font-weight:600}
-/* ---- layout ---- */
-.wrap{display:flex;flex-wrap:wrap;gap:12px;padding:12px 20px;align-items:flex-start}
-.main{flex:999 1 560px;min-width:0;display:flex;flex-direction:column;gap:10px}
-.aside{flex:1 1 330px;min-width:0;display:flex;flex-direction:column;gap:12px}
-h2{font-size:15px}h3{font-size:15px}
-/* ---- 3D view ---- */
-.view-wrap{position:relative;width:100%}
-.dt-view{height:clamp(620px, 88vh, 1100px);border-radius:14px;overflow:hidden;border:1px solid var(--line);background:#cfe0ee;box-shadow:0 10px 30px -18px rgba(29,35,39,.45)}
-.dt-view canvas{display:block}
-.ovl-tl{position:absolute;left:12px;top:12px;z-index:3;display:flex;flex-direction:column;align-items:flex-start;gap:6px}
-.ovl-tr{position:absolute;right:12px;top:12px;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:62%}
-.ovl-btn{min-height:36px;padding:0 12px;border-radius:999px;border:none;background:#1d2327e6;color:#f2f4f2;font-size:12px;font-weight:600}
-.ovl-btn2{min-height:40px;padding:0 12px;border-radius:8px;border:none;background:#1d2327e6;color:#f2f4f2;font-weight:600;font-size:13px}
-.legend{background:#ffffffee;border-radius:10px;padding:10px 12px;font-size:12px;color:var(--ink);box-shadow:0 4px 14px rgba(0,0,0,.12);display:flex;flex-direction:column;gap:10px;width:250px;max-width:100%}
-.legend .lt{font-weight:700;margin-bottom:4px}
-.lrow{display:flex;align-items:center;gap:8px;padding:2px 0}
-.sw{width:12px;height:12px;border-radius:50%;flex:none}
-.ovl-bl{position:absolute;left:12px;bottom:12px;right:12px;display:flex;justify-content:space-between;align-items:flex-end;gap:8px;flex-wrap:wrap;pointer-events:none}
-.story{font-size:13px;padding:8px 12px;border-radius:8px;background:#1d2327e6;color:#f2f4f2;max-width:560px}
-.draghint{font-size:12px;padding:6px 10px;border-radius:8px;background:#ffffffe6;color:var(--mut)}
-/* kartu perangkat melayang saat klik ruangan di scene */
-.roompop{position:absolute;right:12px;top:60px;z-index:6;width:296px;max-width:calc(100% - 24px);max-height:72%;overflow-y:auto;background:#ffffffee;border-radius:12px;padding:12px 12px 8px;box-shadow:0 10px 30px rgba(0,0,0,.2);font-size:13px}
+.card{background:var(--surf);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+/* ---- header tipis ---- */
+.hdr{position:fixed;top:0;left:0;right:0;height:var(--hh);z-index:40;display:flex;align-items:center;gap:12px;padding:0 16px;
+  background:var(--surf);border-bottom:1px solid var(--line);font-family:"IBM Plex Mono",monospace;font-size:12px;letter-spacing:.08em;text-transform:uppercase}
+.crumb{display:flex;align-items:center;gap:10px;min-width:0;flex:1;color:var(--mut);white-space:nowrap;overflow:hidden}
+.crumb .logo{width:32px;height:32px;border:1px solid var(--line);border-radius:7px;display:grid;place-items:center;flex:none}
+.crumb b{color:var(--ink);font-weight:600}
+.tag{padding:3px 8px;border-radius:5px;border:1px solid var(--line);font-size:11px;white-space:nowrap}
+.tag.ok{background:var(--acc-bg);color:var(--acc-ink);border-color:transparent}
+.tag.err{background:#fee2e2;color:#7f1d1d;border-color:transparent}
+.hright{display:flex;align-items:center;gap:8px}
+.synced{color:var(--mut);white-space:nowrap}
+.synced b{color:var(--ink);font-weight:600}
+.hb{height:32px;padding:0 11px;border-radius:7px;border:1px solid var(--line);background:var(--surf);font:inherit;letter-spacing:inherit;text-transform:inherit;white-space:nowrap}
+.hb:hover{border-color:var(--mut2)}
+/* ---- panggung 3D ---- */
+.stage{position:fixed;top:var(--hh);left:0;right:0;bottom:0}
+#mount{position:absolute;inset:0;background:#cfe4f0}
+[data-theme=dark] #mount{background:#111a24}
+#mount canvas{display:block}
+.hc,.tb,.ovl-btn,.segv{font-family:"IBM Plex Mono",monospace;font-size:12px;letter-spacing:.06em;text-transform:uppercase;
+  background:var(--glass);border:1px solid var(--line);border-radius:7px;box-shadow:var(--shadow);color:var(--ink)}
+.hc{height:34px;padding:0 11px;display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+.hc .k{color:var(--mut)}
+.hc b{font-weight:600}
+.hc.ok b{color:var(--ok)}
+.hc.err{background:#fee2e2;color:#7f1d1d;border-color:#f5c2bd}.hc.err .k{color:#9b3b3b}
+.hc.wrn{background:#fef3c7;color:#78350f;border-color:#f3d48a}.hc.wrn .k{color:#92621a}
+.hc.wrn b,.hc.err b{color:inherit}
+.hud-top{position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;z-index:6;pointer-events:none}
+.hud-top>div{display:flex;gap:6px;pointer-events:auto;min-width:0}
+.hud-lcol{flex:1 1 auto;flex-direction:column;align-items:flex-start}
+.hud-chips{display:flex;gap:6px;flex-wrap:wrap}
+.hud-tools{flex:0 0 auto;justify-content:flex-end;flex-wrap:nowrap}
+.hud-tools>*,.hud-chips>*{flex:none}
+.segv{display:inline-flex;overflow:hidden;height:34px}
+.segv button{padding:0 12px;border:none;background:transparent;font:inherit;letter-spacing:inherit;text-transform:inherit}
+.segv button+button{border-left:1px solid var(--line)}
+.segv button.on{background:var(--acc-bg);color:var(--acc-ink)}
+.tb{height:34px;padding:0 12px;white-space:nowrap}
+.tb.on,.tb.cine{background:var(--acc-bg);color:var(--acc-ink);border-color:var(--teal)}
+.ovl-btn{height:30px;padding:0 10px;font-size:11px}
+.legend{background:var(--glass);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:12px;box-shadow:var(--shadow);
+  display:flex;flex-direction:column;gap:10px;width:280px;max-width:calc(100vw - 24px)}
+.legend .lt{font-family:"IBM Plex Mono",monospace;font-size:11px;letter-spacing:.08em;color:var(--mut);margin-bottom:4px}
+.lrow{display:flex;align-items:flex-start;gap:8px;padding:2px 0;line-height:1.4}
+.sw{width:11px;height:11px;border-radius:50%;flex:none;margin-top:3px}
+/* kartu perangkat saat klik lantai ruangan */
+.roompop{position:absolute;left:12px;top:96px;z-index:8;width:300px;max-width:calc(100% - 24px);max-height:62%;overflow-y:auto;
+  background:var(--glass);border:1px solid var(--line);border-radius:12px;padding:12px 12px 8px;box-shadow:var(--shadow);font-size:13px}
 .roompop h3{margin:0;font-size:14px;display:flex;justify-content:space-between;align-items:center;gap:8px}
-.roompop .x{min-width:28px;min-height:28px;border:none;border-radius:7px;background:#e3e7e4;color:#33403a;font-weight:700;cursor:pointer}
+.roompop .x{min-width:28px;min-height:28px;border:1px solid var(--line);border-radius:7px;background:var(--surf);font-weight:700}
 .roompop .drow{padding-left:0}
-.ovl-btn2.cine{background:var(--teal)}
-.ovl-btn2.on{background:var(--teal)}
-/* kalkulator simulasi biaya */
-.simout{margin-top:10px;border:1px solid var(--line);border-radius:10px;overflow:hidden}
-.simrow{display:flex;justify-content:space-between;gap:10px;padding:8px 12px;font-size:13px;border-bottom:1px solid #f0f2f0}
-.simrow:last-child{border-bottom:none;font-weight:600;background:#f1f8f7}
-.simrow .k{color:var(--mut)}
-.simrow .v{font-family:IBM Plex Mono,monospace;font-weight:600}
-/* ---- KPI ---- */
-.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(160px,100%),1fr));gap:10px}
-.kpi{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px}
-.kpi .lb{font-size:12px;color:var(--mut)}
-.kpi .row{display:flex;align-items:flex-end;justify-content:space-between;gap:8px;margin-top:4px}
-.kpi .v{font-family:"IBM Plex Mono",monospace;font-size:19px;font-weight:600}
-.kpi .sub{font-size:11px;color:var(--mut2);margin-top:2px}
-/* ---- timeline ---- */
-.tl-mark{position:absolute;top:0;transform:translateX(-50%);width:18px;height:16px;border:none;background:none;padding:0}
+/* ---- panel samping ber-tab ---- */
+.panel{position:absolute;top:56px;right:12px;bottom:12px;width:var(--pw);max-width:calc(100% - 24px);z-index:7;background:var(--glass);
+  border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);display:flex;flex-direction:column;overflow:hidden;backdrop-filter:blur(6px)}
+.panel[hidden]{display:none}
+.ptabs{display:flex;align-items:center;gap:4px;padding:10px;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
+.ptabs button{height:32px;padding:0 11px;border-radius:6px;border:1px solid transparent;background:none;font-family:"IBM Plex Mono",monospace;font-size:12px;letter-spacing:.04em;color:var(--mut);white-space:nowrap}
+.ptabs button[aria-selected=true]{background:var(--acc-bg);color:var(--acc-ink);border-color:var(--teal)}
+.ptabs .x{margin-left:auto;width:32px;padding:0;border-color:var(--line);color:var(--ink);flex:none}
+.pbody{flex:1;overflow-y:auto;padding:12px;scrollbar-width:thin}
+.pbody>section{display:flex;flex-direction:column;gap:12px}
+.pbody>section[hidden]{display:none}
+.sec{border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--surf);min-width:0}
+.sec h3,.cap{font-family:"IBM Plex Mono",monospace;font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--mut);margin:0 0 8px;
+  display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap}
+.cap{margin:0}
+/* KPI: grid ubin ala Ruang */
+.kpis{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--surf)}
+.kpi{padding:12px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);min-width:0}
+.kpi:nth-child(2n){border-right:none}
+.kpi:nth-last-child(-n+2){border-bottom:none}
+.kpi .lb{font-size:13px;color:var(--mut)}
+.kpi .row{display:flex;align-items:flex-end;justify-content:space-between;gap:6px;margin-top:6px}
+.kpi .v{font-family:"IBM Plex Mono",monospace;font-size:20px;font-weight:500;white-space:nowrap}
+.kpi .sub{font-family:"IBM Plex Mono",monospace;font-size:10.5px;color:var(--mut2);margin-top:5px;line-height:1.45}
+/* ---- HUD bawah: storyline + timeline + petunjuk ---- */
+.hud-bottom{position:absolute;left:12px;right:12px;bottom:12px;display:flex;flex-direction:column;align-items:flex-start;gap:6px;z-index:5;pointer-events:none}
+.stage.pane-open .hud-bottom{right:calc(var(--pw) + 24px)}
+.hud-bottom>*{pointer-events:auto}
+.story{font-size:13px;padding:7px 12px;border-radius:8px;background:var(--glass);border:1px solid var(--line);box-shadow:var(--shadow);max-width:min(700px,100%)}
+.tlbar{display:flex;align-items:center;gap:10px;width:min(700px,100%);background:var(--glass);border:1px solid var(--line);border-radius:10px;padding:6px 12px 6px 6px;box-shadow:var(--shadow)}
+.tl-main{flex:1;min-width:0}
+.tl-track{position:relative;height:14px;margin:4px 9px 0}
+.tl-mark{position:absolute;top:0;transform:translateX(-50%);width:18px;height:14px;border:none;background:none;padding:0}
 .tl-mark span{display:block;margin:0 auto;width:8px;height:8px;border-radius:50%}
-input[type=range]{width:100%;height:30px;accent-color:var(--teal);cursor:pointer}
-.tl-times{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 8px;font-family:"IBM Plex Mono",monospace;font-size:11px;color:var(--mut2)}
+input[type=range]{width:100%;height:22px;accent-color:var(--teal);cursor:pointer;display:block}
+.tl-times{display:flex;justify-content:space-between;gap:2px 8px;font-family:"IBM Plex Mono",monospace;font-size:10.5px;color:var(--mut2)}
 .tl-now{color:var(--teal);font-weight:600}
-.tip{position:absolute;z-index:30;background:var(--ink);color:#f2f4f2;border-radius:9px;padding:9px 11px;font-size:12px;line-height:1.45;box-shadow:0 8px 22px rgba(0,0,0,.25);width:250px}
-/* ---- lists & logs ---- */
-.logrow{display:grid;grid-template-columns:auto auto minmax(0,1fr);column-gap:8px;align-items:start;width:100%;font-size:13px;text-align:left;background:none;border:none;border-bottom:1px solid #f0f2f0;padding:7px 4px;color:var(--ink)}
+.lb1{height:40px;padding:0 12px;border-radius:7px;border:none;background:var(--teal);color:#fff;font-family:"IBM Plex Mono",monospace;font-size:11.5px;font-weight:600;letter-spacing:.05em;white-space:nowrap}
+.lb1.paused{background:var(--warn)}
+.lb2{height:40px;padding:0 10px;border-radius:7px;border:1px solid var(--line);background:var(--surf);font-family:"IBM Plex Mono",monospace;font-size:11px;font-weight:600;white-space:nowrap}
+.brow{display:flex;align-items:center;gap:6px;width:100%}
+.brow .sp{flex:1}
+.hint{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;font-family:"IBM Plex Mono",monospace;font-size:11px;letter-spacing:.05em;color:var(--mut);background:var(--glass);border:1px solid var(--line);border-radius:6px;padding:6px 9px;text-transform:uppercase}
+.tip{position:absolute;z-index:30;background:#1d2327;color:#f2f4f2;border-radius:9px;padding:9px 11px;font-size:12px;line-height:1.45;box-shadow:0 8px 22px rgba(0,0,0,.25);width:250px}
+/* ---- daftar, log, pill ---- */
+.logrow{display:grid;grid-template-columns:auto auto minmax(0,1fr);column-gap:8px;align-items:start;width:100%;font-size:13px;text-align:left;background:none;border:none;border-bottom:1px solid var(--line2);padding:7px 4px}
 .dot{width:9px;height:9px;border-radius:50%;display:inline-block;flex:none}
 .scroll-y{overflow-y:auto}
-.scroll-y::-webkit-scrollbar{width:6px}.scroll-y::-webkit-scrollbar-thumb{background:#c5cbc7;border-radius:3px}
-.pill{font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px}
+.pill{font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:5px;font-family:"IBM Plex Mono",monospace;letter-spacing:.04em;white-space:nowrap}
 .pill.err{background:#dc2626;color:#fff}
-.svcpop{position:absolute;right:0;top:46px;z-index:60;width:300px;max-width:calc(100vw - 24px);background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:8px}
-.svcpop .lbl{font-size:11px;color:var(--mut2);padding:4px 10px 6px;font-weight:700;text-transform:uppercase;letter-spacing:.05em}
-.svcpop a{display:flex;align-items:baseline;gap:8px;padding:8px 10px;border-radius:8px;font-size:13px;font-weight:600;color:var(--ink);text-decoration:none}
-.svcpop a:hover{background:#f1f8f7}
-.svcpop a .d{font-weight:400;color:var(--mut2);font-size:11px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.svcpop a .p{font-family:IBM Plex Mono,monospace;font-size:11px;color:var(--mut2)}
 .pill.on{background:#dcfce7;color:#14532d}
-.pill.off{background:#e3e7e4;color:var(--mut)}
-.roomrow{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid #f0f2f0;font-size:13px}
+.pill.off{background:var(--line2);color:var(--mut)}
+.roomrow{display:flex;align-items:center;gap:8px;padding:8px 0 6px;border-bottom:1px solid var(--line2);font-size:13px;font-weight:600}
 .roomrow .nm{flex:1;min-width:0}
-.roomrow .dm{color:var(--mut2);font-size:11px;font-family:"IBM Plex Mono",monospace}
-.drow{display:flex;gap:8px;align-items:center;font-size:12px;color:#33403a;padding:2px 0 2px 22px}
-.drow span:first-child{flex:1;min-width:0}
+.roomrow .dm{color:var(--mut2);font-size:11px;font-family:"IBM Plex Mono",monospace;font-weight:400}
+.drow{display:flex;gap:8px;align-items:center;font-size:12px;color:var(--mut);padding:2px 0 2px 18px}
+.drow span:first-child{flex:1;min-width:0;color:var(--ink)}
 .drow .dm{color:var(--mut2);font-size:11px}
-.srcrow{display:flex;justify-content:space-between;gap:10px;padding:5px 0;font-size:12.5px;border-bottom:1px solid #f0f2f0}
-.srcrow:last-child{border-bottom:none}
-.srcrow .k{color:var(--mut)}
-.srcrow .v{font-family:"IBM Plex Mono",monospace;font-weight:600}
-/* ---- charts ---- */
-.chcard{font-size:12px;color:var(--mut);font-weight:600;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:12px;text-align:left}
+/* ---- grafik ---- */
+#chCards{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.chcard{font-size:12px;color:var(--mut);font-weight:600;border:1px solid var(--line);background:var(--surf);border-radius:10px;padding:10px;text-align:left;min-width:0;overflow:hidden}
 .chcard.sel{border-color:var(--teal);box-shadow:0 0 0 1px var(--teal)}
-.chcard .v{font-family:"IBM Plex Mono",monospace;font-size:16px;font-weight:600;color:var(--ink);margin-top:4px}
-.seg{display:flex;gap:2px;background:#e3e7e4;padding:3px;border-radius:9px}
-.seg button{min-height:34px;padding:0 12px;border-radius:7px;border:none;background:transparent;font-size:12.5px;font-weight:600;color:var(--mut)}
-.seg button[aria-pressed="true"]{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
-.heat{display:grid;grid-template-columns:64px repeat(24,minmax(0,1fr));gap:3px;font-size:10px;margin-top:10px}
-.heat .hc{aspect-ratio:1;border-radius:3px;display:flex;align-items:center;justify-content:center;color:#fff;font-family:"IBM Plex Mono",monospace;font-size:9px;min-height:16px}
-.heat .hl{align-self:center;color:#33403a;font-size:11px}
+.chcard .v{font-family:"IBM Plex Mono",monospace;font-size:16px;font-weight:600;color:var(--ink);margin:3px 0 4px}
+.chcard svg{max-width:100%}
+.seg{display:flex;gap:2px;background:var(--line2);padding:3px;border-radius:8px}
+.seg button{min-height:28px;padding:0 10px;border-radius:6px;border:none;background:transparent;font-size:11px;font-weight:600;color:var(--mut);font-family:"IBM Plex Mono",monospace}
+.seg button[aria-pressed="true"]{background:var(--surf);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.heat{display:grid;grid-template-columns:34px repeat(24,minmax(0,1fr));gap:2px;font-size:9px;margin-top:8px}
+.heat .hc{aspect-ratio:1;border-radius:2px;display:flex;align-items:center;justify-content:center;color:#fff;font-family:"IBM Plex Mono",monospace;font-size:8px;min-height:13px}
+.heat .hl{align-self:center;color:var(--mut);font-size:10px}
 /* ---- kendali ---- */
-.devrow{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid #f0f2f0}
+.devrow{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line2);font-size:13px}
 .devrow .nm{flex:1;min-width:0}
-.devrow .nm .d{font-size:11px;color:var(--mut2)}
-.tgl{min-height:40px;min-width:76px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:#fff;font-size:13px;font-weight:700}
+.devrow .nm .d{font-size:10.5px;color:var(--mut2);overflow:hidden;text-overflow:ellipsis}
+.tgl{min-height:34px;min-width:76px;padding:0 10px;border-radius:7px;border:1px solid var(--line);background:var(--surf);font-size:11px;font-weight:700;font-family:"IBM Plex Mono",monospace}
 .tgl.on{border-color:var(--teal);background:var(--teal);color:#fff}
 .fld{display:flex;flex-direction:column;gap:6px;margin-top:8px}
 .fld label{font-size:12px;font-weight:600;color:var(--mut)}
-.fld input{min-height:44px;border:1px solid var(--line);border-radius:8px;padding:0 12px;font-family:"IBM Plex Mono",monospace;font-size:14px}
+.fld input,.fld select{min-height:40px;border:1px solid var(--line);border-radius:8px;padding:0 10px;font-family:"IBM Plex Mono",monospace;font-size:14px;background:var(--surf2)}
 .fld .btns{display:flex;gap:8px}
-.fld .btns button{flex:1;min-height:44px;border-radius:8px;border:none;background:var(--teal);color:#fff;font-weight:700;font-size:14px}
+.fld .btns button{flex:1;min-height:40px;border-radius:8px;border:none;background:var(--teal);color:#fff;font-weight:700;font-size:13px}
 .note{font-size:12px;color:var(--mut2);line-height:1.5;margin-top:8px}
 .msg{border-radius:10px;padding:10px 14px;font-size:13px;margin-top:10px}
 .msg.ok{background:#f0fdf4;border:1px solid #bbf7d0;color:#14532d}
 .msg.err{background:#fef2f2;border:1px solid #f5c2bd;color:#7f1d1d}
+.simout{margin-top:10px;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.simrow{display:flex;justify-content:space-between;gap:10px;padding:8px 12px;font-size:12.5px;border-bottom:1px solid var(--line2)}
+.simrow:last-child{border-bottom:none;font-weight:600;background:var(--acc-bg)}
+.simrow .k{color:var(--mut)}
+.simrow .v{font-family:"IBM Plex Mono",monospace;font-weight:600;text-align:right}
+.b1{min-height:40px;padding:0 14px;border-radius:8px;border:none;background:var(--teal);color:#fff;font-weight:600;font-size:13px}
+.b2{min-height:40px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--surf);font-weight:600;font-size:12px;font-family:"IBM Plex Mono",monospace}
 /* ---- panduan ---- */
 .gdots{display:flex;gap:4px}
-.gdots span{width:8px;height:8px;border-radius:50%;background:#e3e7e4}
+.gdots span{width:8px;height:8px;border-radius:50%;background:var(--line)}
 .gdots span.on{background:var(--teal)}
-.look{margin-top:12px;background:#f1f8f7;border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.5}
+.look{margin-top:12px;background:var(--acc-bg);border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.5}
 dl.gloss{display:grid;grid-template-columns:minmax(90px,max-content) 1fr;gap:6px 14px;font-size:13px;line-height:1.5}
 dl.gloss dt{font-weight:700;font-family:"IBM Plex Mono",monospace}
-dl.gloss dd{color:#33403a}
-/* ---- modal layanan (iframe) ---- */
+dl.gloss dd{color:var(--mut)}
+/* ---- layanan web ---- */
+.svcpop{position:absolute;right:0;top:40px;z-index:60;width:320px;max-width:calc(100vw - 24px);background:var(--surf);border:1px solid var(--line);border-radius:12px;
+  box-shadow:0 10px 30px rgba(0,0,0,.18);padding:8px;text-transform:none;letter-spacing:normal}
+.svcpop .lbl{font-size:11px;color:var(--mut2);padding:4px 10px 6px;font-weight:700;text-transform:uppercase;letter-spacing:.05em}
+.svcpop a{display:flex;align-items:baseline;gap:8px;padding:8px 10px;border-radius:8px;font-size:13px;font-weight:600;color:var(--ink);text-decoration:none;font-family:"IBM Plex Sans",sans-serif}
+.svcpop a:hover{background:var(--acc-bg)}
+.svcpop a .d{font-weight:400;color:var(--mut2);font-size:11px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.svcpop a .p{font-family:"IBM Plex Mono",monospace;font-size:11px;color:var(--mut2)}
 .svcmodal{position:fixed;inset:0;z-index:80;background:rgba(15,20,18,.55);display:flex;align-items:stretch;justify-content:center;padding:4vh 3vw}
 .svcmodal[hidden]{display:none}
-.svcbox{background:#fff;border-radius:14px;overflow:hidden;display:flex;flex-direction:column;width:100%;max-width:1200px;box-shadow:0 24px 60px rgba(0,0,0,.35)}
-.svchead{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line);background:#f7f8f7;flex-wrap:wrap}
-/* ---- responsif mobile ---- */
+.svcbox{background:var(--surf);border-radius:14px;overflow:hidden;display:flex;flex-direction:column;width:100%;max-width:1200px;box-shadow:0 24px 60px rgba(0,0,0,.35)}
+.svchead{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line);background:var(--surf2);flex-wrap:wrap}
+/* ---- responsif ---- */
+@media (max-width:1100px){:root{--pw:380px}}
 @media (max-width:760px){
-  .dt-view{height:72vh}
-  .wrap{padding:10px}
-  .hdr,.bar{padding-left:12px;padding-right:12px}
-  .hchips{width:100%}
-  .ovl-tr{max-width:calc(100% - 24px)}
-  .ovl-btn2{min-height:34px;padding:0 9px;font-size:12px}
-  .ovl-btn{min-height:32px;padding:0 10px;font-size:11px}
-  .legend{width:236px}
-  .story{font-size:12px;max-width:100%}
-  .draghint{display:none} /* sentuh: cukup story, canvas lega */
-  .roompop{top:52px;width:280px}
-  .svcpop{position:fixed;left:12px;right:12px;top:0;width:auto;max-width:none}
-}
-@media (max-width:430px){
-  .brand .t2{display:none}
-  .chip{font-size:12px;padding:6px 8px}
-  .kpis{grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr))}
+  :root{--hh:46px}
+  .hdr{padding:0 10px;gap:8px}
+  .crumb .path,.synced .age,.hb .t,.synced .lbl{display:none}
+  .tl-times{font-size:10px}
+  .crumb .logo{width:28px;height:28px}
+  .hud-top{flex-direction:column;align-items:stretch;gap:6px}
+  .hud-chips,.hud-tools{flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:none;padding-bottom:2px;max-width:100%}
+  .hud-lcol{order:2}
+  .hud-tools{justify-content:flex-start}
+  .hc,.tb,.segv{height:32px;font-size:11px}
+  .roompop{top:130px;width:280px}
+  .panel{left:0;right:0;bottom:0;top:auto;height:64%;width:auto;max-width:none;border-radius:14px 14px 0 0}
+  .stage.pane-open .hud-bottom{display:none}
+  .hint{display:none}
+  .tlbar{width:100%}
+  .story{font-size:12px}
+  .svcpop{position:fixed;left:12px;right:12px;width:auto;max-width:none}
 }
 </style>
 <script type="importmap">
@@ -194,42 +246,207 @@ dl.gloss dd{color:#33403a}
 </script>
 </head>
 <body>
-<div class="root">
 
-<!-- ================= HEADER ================= -->
+<!-- ================= HEADER (tipis, mono) ================= -->
 <header class="hdr">
-  <div class="brand">
-    <svg width="32" height="32" viewBox="0 0 34 34" fill="none" stroke="#f2b705" stroke-width="2" aria-hidden="true">
-      <path d="M4 16 17 4l13 12"/><path d="M8 14v14h18V14"/><path d="M19 15l-5 8h5l-3 7"/>
-    </svg>
-    <div style="min-width:0">
-      <div class="t1">House Power Twin</div>
-      <div class="t2">Rumah 6×10 m · Schneider PM5350 · <span class="mono" id="hMqtt">MQTT …</span></div>
-    </div>
+  <div class="crumb">
+    <span class="logo"><svg width="20" height="20" viewBox="0 0 34 34" fill="none" stroke="#f2b705" stroke-width="2.4" aria-hidden="true">
+      <path d="M4 16 17 4l13 12"/><path d="M8 14v14h18V14"/><path d="M19 15l-5 8h5l-3 7"/></svg></span>
+    <span><b>PM5350</b><span class="path"> / RUMAH 6×10</span></span>
+    <span class="tag" id="hMqtt">MQTT …</span>
   </div>
-  <div class="hchips">
-    <div class="chip mono" id="hClock">--:--:--</div>
-    <div class="chip" id="hPln">PLN — W</div>
-    <div class="chip" id="hTok">Token — kWh</div>
-    <button id="btnHelp" title="Panduan & glosarium" style="min-height:38px;padding:0 14px;border-radius:8px;border:none;background:#2b3237;color:#f2f4f2;font-weight:600;font-size:13px;cursor:pointer">❓ BANTUAN</button>
+  <div class="hright">
+    <span class="synced"><span class="lbl">SYNCED </span><b id="hClock">--:--:--</b><span class="age"> · <span id="hAge">data: —</span></span></span>
+    <button class="hb" id="btnTheme" title="Ganti siang / malam">☾</button>
+    <button class="hb" id="btnHelp" title="Panduan &amp; glosarium">?<span class="t"> BANTUAN</span></button>
     <div style="position:relative">
-      <button id="btnSvcs" title="Web lain yang berjalan di server ini" style="min-height:38px;padding:0 14px;border-radius:8px;border:none;background:#0e6b6a;color:#f2f4f2;font-weight:600;font-size:13px;cursor:pointer">🌐 LAYANAN</button>
+      <button class="hb" id="btnSvcs" title="Web lain yang berjalan di server ini">🌐<span class="t"> LAYANAN</span></button>
       <div class="svcpop" id="svcPop" hidden></div>
     </div>
+    <button class="hb" id="btnRefresh" title="Ambil ulang semua data">↻<span class="t"> REFRESH</span></button>
   </div>
 </header>
 
-<!-- ================= CONTROL BAR ================= -->
-<div class="bar">
-  <button class="b1" id="btnLive">⏸ JEDA LIVE</button>
-  <div class="chip mono" id="hMode" style="background:#2b3237;color:#f2f4f2">SUMBER: LIVE</div>
-  <button class="b2" id="btnBack" hidden>⟲ KEMBALI KE LIVE</button>
-  <button class="ghost" id="btnFull">⛶ LAYAR PENUH</button>
-  <span style="flex:1"></span>
-  <span style="font-size:12px;color:var(--mut)" id="hAge">data: —</span>
-</div>
+<main class="stage" id="stage">
+  <div id="mount"></div>
 
-<div class="wrap">
+  <!-- HUD atas: chip status (klik = buka tab panel) + alat kamera -->
+  <div class="hud-top">
+    <div class="hud-lcol"><div class="hud-chips">
+      <button class="hc" id="hPln" data-tab="stat" title="Daya aktif live dari PM5350">PLN —</button>
+      <button class="hc" id="hVolt" data-tab="stat" title="Tegangan">TEGANGAN —</button>
+      <button class="hc" id="hTok" data-tab="token" title="Sisa token prabayar">TOKEN —</button>
+      <button class="hc" id="hRooms" data-tab="ruang" title="Ruangan yang sedang memakai listrik">RUANG AKTIF —</button>
+      <button class="hc" id="haChip" data-tab="ruang" title="Home Assistant">HA …</button>
+      <button class="hc" id="hMode" data-tab="log" title="Sumber data tampilan">SUMBER: LIVE</button>
+    </div>
+    <button class="ovl-btn" id="btnLegend" aria-expanded="false">TAMPILKAN LEGENDA</button>
+    <div class="legend" id="legend" style="display:none">
+      <div>
+        <div class="lt">ALIRAN ENERGI</div>
+        <div class="lrow"><span class="sw" style="background:#2563eb"></span>Titik bergerak = aliran dari meter PLN (kecepatan ∝ daya) — mati standar, nyalakan via ⚡ ALIRAN</div>
+        <div class="lrow"><span class="sw" style="background:#2563eb"></span>Garis biru = jalur kabel meter → ruangan</div>
+      </div>
+      <div>
+        <div class="lt">BEACON LAMPU</div>
+        <div class="lrow"><span class="sw" style="background:var(--ok)"></span>Hijau — lampu ruangan NYALA</div>
+        <div class="lrow"><span class="sw" style="background:#3b82f6"></span>Biru &amp; putih — lampu Kamar 2, warna titik = warna lampunya</div>
+        <div class="lrow"><span class="sw" style="background:#9aa39e"></span>Abu — mati (status lampu, bukan beban — beban lihat Panel → Ruang)</div>
+        <div class="lrow"><span class="sw" style="background:#dc2626"></span>Merah — HA unavailable: perangkat tak terhubung (bukan perkiraan)</div>
+      </div>
+      <div>
+        <div class="lt">TEKNISI</div>
+        <div class="lrow"><span class="sw" style="background:var(--teal)"></span>Dua teknisi berkeliling. Label hijau = sedang cek, gelembung = perkiraan pemakaian ruangan itu. Teknisi teal bisa dikendalikan WASD.</div>
+      </div>
+      <div style="color:var(--mut)">Klik lantai ruangan → kartu perangkat (toggle HA langsung dari scene). Siang/malam ikut jam WIB, atau ganti via ☾/☀.</div>
+    </div>
+    </div>
+    <div class="hud-tools">
+      <div class="segv" role="group" aria-label="Sudut kamera">
+        <button data-view="depan">Depan</button><button data-view="iso">Iso</button><button data-view="atas">Atas</button>
+      </div>
+      <button class="tb" id="btnWalls">🧱 POTONGAN</button>
+      <button class="tb" id="btnRoof">🏠 ATAP: MATI</button>
+      <button class="tb" id="btnCine" title="Kamera mengorbit otomatis">🎬 SINEMA</button>
+      <button class="tb" id="btnFlow" title="Tampilkan titik aliran energi dari meter ke ruangan">⚡ ALIRAN</button>
+      <button class="tb" id="btnPanel" title="Panel statistik, ruangan, aktivitas &amp; token">◧ PANEL</button>
+    </div>
+  </div>
+
+  <div class="roompop" id="roomPop" hidden></div>
+
+  <!-- PANEL SAMPING ber-tab (mirip panel Crew/Stats/Activity di Ruang) -->
+  <aside class="panel" id="panel" hidden>
+    <div class="ptabs" role="tablist">
+      <button role="tab" data-pt="stat" aria-selected="true">Statistik</button>
+      <button role="tab" data-pt="ruang" aria-selected="false">Ruang</button>
+      <button role="tab" data-pt="log" aria-selected="false">Aktivitas</button>
+      <button role="tab" data-pt="token" aria-selected="false">Token</button>
+      <button class="x" id="btnPanelX" title="Tutup panel">✕</button>
+    </div>
+    <div class="pbody">
+      <!-- STATISTIK -->
+      <section data-pane="stat">
+        <div class="kpis" id="kpis"></div>
+        <div class="sec">
+          <h3>Kanal sensor · 24 jam <span style="font-weight:400;letter-spacing:0;text-transform:none">klik kartu = ganti grafik</span></h3>
+          <div id="chCards"></div>
+        </div>
+        <div class="sec">
+          <h3><span id="chTitle">Daya Aktif — 24 jam</span><span style="font-weight:400;letter-spacing:0;text-transform:none">arahkan kursor = detail</span></h3>
+          <div style="position:relative">
+            <svg id="bigChart" viewBox="0 0 640 228" width="100%" role="img" style="display:block;touch-action:pan-y"></svg>
+            <div class="tip" id="chTip" hidden></div>
+          </div>
+        </div>
+        <div class="sec">
+          <h3>Peta panas konsumsi · 7 hari × 24 jam</h3>
+          <div style="font-size:11.5px;color:var(--mut)">kWh per jam (WIB) · artefak reset meter difilter server</div>
+          <div style="overflow-x:auto;-webkit-overflow-scrolling:touch"><div class="heat" id="heat" style="min-width:470px"></div></div>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button class="b2" id="btnCsv">⬇ CSV 24 JAM</button>
+          <button class="b2" id="btnPng">📷 PNG DENAH</button>
+        </div>
+        <div style="font-size:11px;color:var(--mut2)">Telemetri nyata Schneider PM5350 · Modbus RTU → MQTT → PostgreSQL</div>
+      </section>
+
+      <!-- RUANG & PERANGKAT -->
+      <section data-pane="ruang" hidden>
+        <div id="roomMount"></div>
+        <div class="sec">
+          <h3>Perangkat Home Assistant</h3>
+          <div id="haList"></div>
+          <div class="note">Toggle mengirim <span class="mono">/api/services/&lt;domain&gt;/toggle</span> ke HA. Tanpa <span class="mono">HASS_TOKEN</span> di .env, status memakai estimasi daya.</div>
+        </div>
+      </section>
+
+      <!-- AKTIVITAS -->
+      <section data-pane="log" hidden>
+        <div class="sec">
+          <h3>Log kejadian
+            <span class="seg" id="logFilters">
+              <button aria-pressed="true" data-f="all">SEMUA</button>
+              <button aria-pressed="false" data-f="warn">PERINGATAN</button>
+            </span>
+          </h3>
+          <div class="scroll-y" id="log"></div>
+          <div class="note">Dipantau dari SSE: sag/swell tegangan, frekuensi, lonjakan beban, reset meter. 40 terakhir, tersimpan di browser ini.</div>
+        </div>
+      </section>
+
+      <!-- TOKEN & BIAYA -->
+      <section data-pane="token" hidden>
+        <div class="sec">
+          <h3>Token listrik prabayar</h3>
+          <div style="display:flex;align-items:baseline;gap:10px">
+            <span class="mono" style="font-size:28px;font-weight:600" id="tokBig">—</span>
+            <span style="color:var(--mut);font-size:13px">kWh sisa</span>
+          </div>
+          <div style="font-size:12px;color:var(--mut2)" id="tokSub"></div>
+          <div class="fld">
+            <label for="inTop">Isi token (kWh, &gt; 0)</label>
+            <input id="inTop" type="number" inputmode="decimal" min="1" max="100000" step="1" placeholder="mis. 100">
+            <div class="btns"><button id="btnTop">⚡ ISI TOKEN</button></div>
+          </div>
+          <div class="fld">
+            <label for="inSet">Set saldo (koreksi, boleh minus)</label>
+            <input id="inSet" type="number" inputmode="decimal" step="1" placeholder="mis. 50">
+            <div class="btns"><button id="btnSet" style="background:#33403a">⌨ SET SALDO</button></div>
+          </div>
+          <div id="tokMsg"></div>
+        </div>
+        <div class="sec">
+          <h3>Tarif &amp; estimasi</h3>
+          <div class="fld" style="margin-top:0">
+            <label for="inTar">Tarif listrik (Rp / kWh)</label>
+            <input id="inTar" type="number" inputmode="decimal" min="100" max="10000" step="0.5">
+          </div>
+          <div class="note" id="estSub"></div>
+        </div>
+        <div class="sec">
+          <h3>🧮 Simulasi biaya perangkat</h3>
+          <div class="fld" style="margin-top:0">
+            <label for="simDev">Perangkat</label>
+            <select id="simDev"></select>
+          </div>
+          <div class="fld">
+            <label for="simH">Durasi nyala per hari (jam)</label>
+            <input id="simH" type="number" inputmode="decimal" min="0.1" max="24" step="0.5" value="4">
+          </div>
+          <div class="simout" id="simOut"></div>
+          <div class="note">Estimasi: watt × durasi × tarif. Perangkat bersiklus (kulkas, AC, magiccom) di lapangan <i>lebih hemat</i> karena tidak menyala terus.</div>
+        </div>
+        <div style="font-size:11px;color:var(--mut2)">Home Assistant REST API · token via token_manager (penulis tunggal)</div>
+      </section>
+    </div>
+  </aside>
+
+  <!-- HUD bawah -->
+  <div class="hud-bottom">
+    <div class="story" id="story">Menyambungkan data…</div>
+    <div class="tlbar">
+      <button class="lb1" id="btnLive" title="Bekukan / lanjutkan pembacaan live">⏸ JEDA LIVE</button>
+      <div class="tl-main">
+        <div class="tl-track">
+          <div style="position:absolute;left:0;right:0;top:4px;height:5px;border-radius:3px;background:var(--line)"></div>
+          <div id="tlFill" style="position:absolute;left:0;top:4px;height:5px;border-radius:3px;background:var(--teal);width:0"></div>
+          <div id="tlMarks" style="position:absolute;inset:0"></div>
+        </div>
+        <input type="range" id="tlRange" min="0" max="0" step="1" value="0" aria-label="Putar ulang 24 jam — geser waktu">
+        <div class="tl-times"><span id="tlT0">—</span><span class="tl-now" id="tlTNow">LIVE · 24 JAM</span><span id="tlT1">—</span></div>
+      </div>
+      <span class="pill off" id="tlBadge">LIVE</span>
+      <button class="lb2" id="btnBack" hidden>⟲ KE LIVE</button>
+    </div>
+    <div class="brow">
+      <span class="hint">Seret: putar · klik-kanan: geser · scroll: zoom · klik lantai: detail · WASD: teknisi</span>
+      <span class="sp"></span>
+      <button class="tb" id="btnFull">⛶ LAYAR PENUH</button>
+      <button class="tb" id="btnReset">↺ RESET VIEW</button>
+    </div>
+  </div>
+</main>
 
 <!-- ================= MODAL LAYANAN (iframe dalam halaman) ================= -->
 <div class="svcmodal" id="svcModal" hidden>
@@ -247,204 +464,32 @@ dl.gloss dd{color:#33403a}
   </div>
 </div>
 
-<!-- ================= TAB TWIN ================= -->
-<section id="tab-twin" class="main">
-  <div class="view-wrap">
-    <div class="dt-view" id="mount"></div>
-    <div class="ovl-tl">
-      <button class="ovl-btn" id="btnLegend" aria-expanded="false">TAMPILKAN LEGENDA</button>
-      <div class="legend" id="legend" style="display:none">
-        <div>
-          <div class="lt">ALIRAN ENERGI</div>
-          <div class="lrow"><span class="sw" style="background:#2563eb"></span>Titik bergerak = aliran dari meter PLN (kecepatan ∝ daya) — mati standar, nyalakan via ⚡ ALIRAN</div>
-          <div class="lrow"><span class="sw" style="background:#2563eb"></span>Garis biru = jalur kabel meter → ruangan</div>
-        </div>
-        <div>
-          <div class="lt">BEACON LAMPU</div>
-          <div class="lrow"><span class="sw" style="background:var(--ok)"></span>Hijau — lampu ruangan NYALA</div>
-          <div class="lrow"><span class="sw" style="background:#3b82f6"></span>Biru &amp; putih — lampu Kamar 2, warna titik = warna lampunya</div>
-          <div class="lrow"><span class="sw" style="background:#9aa39e"></span>Abu — mati (ini status lampu, bukan beban — beban lihat Monitoring di bawah)</div>
-          <div class="lrow"><span class="sw" style="background:#dc2626"></span>Merah — HA unavailable: perangkat tak terhubung (bukan perkiraan)</div>
-          <div class="lrow"><span class="sw" style="background:var(--teal)"></span>Dua teknisi mini berkeliling — gelembung di atas kepala mereka = perkiraan pemakaian ruangan yang diperiksa</div>
-        </div>
-        <div style="color:var(--mut)">Klik lantai ruangan → kartu perangkat (toggle HA langsung dari scene). Mode dinding POTONGAN melihat isi rumah. 🎬 SINEMA = kamera orbit otomatis.</div>
-      </div>
-    </div>
-    <div class="ovl-tr">
-      <button class="ovl-btn2" id="btnWalls">🧱 POTONGAN</button>
-      <button class="ovl-btn2" id="btnRoof">🏠 ATAP: MATI</button>
-      <button class="ovl-btn2" data-view="depan">DEPAN</button>
-      <button class="ovl-btn2" data-view="iso">ISO</button>
-      <button class="ovl-btn2" data-view="atas">ATAS</button>
-      <button class="ovl-btn2" id="btnCine" title="Kamera mengorbit otomatis">🎬 SINEMA</button>
-      <button class="ovl-btn2" id="btnFlow" title="Tampilkan titik aliran energi dari meter ke ruangan">⚡ ALIRAN</button>
-    </div>
-    <div class="roompop" id="roomPop" hidden></div>
-    <div class="ovl-bl">
-      <div class="story" id="story">Menyambungkan data…</div>
-      <div class="draghint">Geser = putar · scroll = zoom · <b>WASD</b> = teknisi teal · hover ruangan = nama muncul · klik lantai = kartu perangkat</div>
-    </div>
-  </div>
-
-  <!-- timeline -->
-  <div class="card">
-    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px">
-      <h2 style="margin:0">Putar Ulang 24 Jam</h2>
-      <span class="pill off" id="tlBadge">LIVE</span>
-    </div>
-    <div style="position:relative;height:16px;margin:14px 10px 0">
-      <div style="position:absolute;left:0;right:0;top:5px;height:6px;border-radius:3px;background:#eceeec"></div>
-      <div id="tlFill" style="position:absolute;left:0;top:5px;height:6px;border-radius:3px;background:var(--teal);width:0"></div>
-      <div id="tlMarks" style="position:absolute;inset:0"></div>
-    </div>
-    <input type="range" id="tlRange" min="0" max="0" step="1" value="0" aria-label="Geser waktu">
-    <div class="tl-times"><span id="tlT0">—</span><span class="tl-now" id="tlTNow">LIVE</span><span id="tlT1">—</span></div>
-    <div style="font-size:11px;color:var(--mut2);margin-top:6px;line-height:1.45">
-      Geser untuk menelusuri 24 jam terakhir — nilai KPI, glow rumah, dan storyline mengikuti waktu yang dipilih.
-      Tanda ● = kejadian (sag/swell tegangan, lonjakan beban).
-    </div>
-  </div>
-
-  <!-- KPI -->
-  <div class="kpis" id="kpis"></div>
-
-
-  <!-- ===== MONITORING SENSOR + STATUS RUANGAN (bersebelahan) ===== -->
-  <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:8px">
-    <div>
-      <h2 style="margin:0;font-size:18px">📈 Monitoring Sensor &amp; Beban</h2>
-      <div style="font-size:12px;color:var(--mut);margin-top:2px">Telemetri nyata Schneider PM5350 via Modbus RTU → MQTT → PostgreSQL</div>
-    </div>
-    <div style="display:flex;gap:6px;flex-wrap:wrap">
-      <button class="b2" id="btnCsv" style="min-height:38px">⬇ CSV 24 JAM</button>
-      <button class="b2" id="btnPng" style="min-height:38px">📷 PNG DENAH</button>
-    </div>
-  </div>
-  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr));gap:10px" id="chCards"></div>
-  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(380px,100%),1fr));gap:12px;align-items:start">
-    <div style="display:flex;flex-direction:column;gap:12px;min-width:0">
-      <div class="card">
-    <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:baseline">
-      <h3 style="margin:0" id="chTitle">Daya Aktif — 24 jam</h3>
-      <span style="font-size:11px;color:var(--mut2)">arahkan kursor ke grafik untuk detail</span>
-    </div>
-    <div style="position:relative;margin-top:10px">
-      <svg id="bigChart" viewBox="0 0 640 228" width="100%" role="img" style="display:block;touch-action:pan-y"></svg>
-      <div class="tip" id="chTip" hidden></div>
-    </div>
-  </div>
-      <div class="card">
-    <h3 style="margin:0">Peta Panas Konsumsi — 7 hari × 24 jam</h3>
-    <div style="font-size:12px;color:var(--mut)">kWh per jam (WIB) · artefak reset meter sudah difilter sisi server</div>
-    <div style="overflow-x:auto;-webkit-overflow-scrolling:touch"><div class="heat" id="heat" style="min-width:620px"></div></div>
-  </div>
-    </div>
-    <div style="display:flex;flex-direction:column;gap:12px;min-width:0">
-      <div id="roomMount"></div>
-      <div class="card" style="min-width:0">
-      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px">
-        <h2 style="margin:0">Log Kejadian</h2>
-        <div class="seg" id="logFilters">
-          <button aria-pressed="true" data-f="all">SEMUA</button>
-          <button aria-pressed="false" data-f="warn">PERINGATAN</button>
-        </div>
-      </div>
-      <div class="scroll-y" id="log" style="max-height:300px;margin-top:10px"></div>
-    </div>
-    </div>
-  </div>
-
-  <!-- ===== KENDALI & TOKEN (di bawah monitoring) ===== -->
-  <div>
-    <h2 style="margin:0;font-size:18px">🎚 Kendali &amp; Token</h2>
-    <div style="font-size:12px;color:var(--mut);margin-top:2px">Home Assistant REST API · token prabayar via token_manager (penulis tunggal)</div>
-  </div>
-  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(380px,100%),1fr));gap:12px;align-items:start">
-    <div class="card" style="min-width:0">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-        <h3 style="margin:0">Perangkat Home Assistant</h3>
-        <span class="chip" id="haChip">HA: …</span>
-      </div>
-      <div id="haList" style="margin-top:8px"></div>
-      <div class="note">Tombol toggle mengirim <span class="mono">/api/services/&lt;domain&gt;/toggle</span> ke HA. Tanpa <span class="mono">HASS_TOKEN</span> di .env, status memakai estimasi daya.</div>
-    </div>
-    <div style="display:flex;flex-direction:column;gap:12px;min-width:0">
-      <div class="card">
-        <h3 style="margin:0">Token Listrik Prabayar</h3>
-        <div style="display:flex;align-items:baseline;gap:10px;margin-top:8px">
-          <span class="mono" style="font-size:28px;font-weight:600" id="tokBig">—</span>
-          <span style="color:var(--mut);font-size:13px">kWh sisa</span>
-        </div>
-        <div style="font-size:12px;color:var(--mut2)" id="tokSub"></div>
-        <div class="fld">
-          <label for="inTop">Isi token (kWh, &gt; 0)</label>
-          <input id="inTop" type="number" inputmode="decimal" min="1" max="100000" step="1" placeholder="mis. 100">
-          <div class="btns"><button id="btnTop">⚡ ISI TOKEN</button></div>
-        </div>
-        <div class="fld">
-          <label for="inSet">Set saldo (koreksi, boleh minus)</label>
-          <input id="inSet" type="number" inputmode="decimal" step="1" placeholder="mis. 50">
-          <div class="btns"><button id="btnSet" style="background:#33403a">⌨ SET SALDO</button></div>
-        </div>
-        <div id="tokMsg"></div>
-      </div>
-      <div class="card">
-        <h3 style="margin:0">Tarif &amp; Estimasi</h3>
-        <div class="fld">
-          <label for="inTar">Tarif listrik (Rp / kWh)</label>
-          <input id="inTar" type="number" inputmode="decimal" min="100" max="10000" step="0.5">
-        </div>
-        <div class="note" id="estSub"></div>
-      </div>
-      <div class="card">
-        <h3 style="margin:0">🧮 Simulasi Biaya Perangkat</h3>
-        <div class="fld">
-          <label for="simDev">Perangkat</label>
-          <select id="simDev" style="min-height:44px;border:1px solid var(--line);border-radius:8px;padding:0 10px;background:#fff;font-size:14px;color:var(--ink)"></select>
-        </div>
-        <div class="fld">
-          <label for="simH">Durasi nyala per hari (jam)</label>
-          <input id="simH" type="number" inputmode="decimal" min="0.1" max="24" step="0.5" value="4">
-        </div>
-        <div class="simout" id="simOut"></div>
-        <div class="note">Estimasi: watt × durasi × tarif. Perangkat bersiklus (kulkas, AC, magiccom) di lapangan <i>lebih hemat</i> karena tidak menyala terus.</div>
-      </div>
-    </div>
-  </div>
-</section>
-
-
-
-
-<!-- ================= MODAL BANTUAN (tersembunyi — klik ❓ BANTUAN) ================= -->
+<!-- ================= MODAL BANTUAN ================= -->
 <div id="helpModal" style="position:fixed;inset:0;z-index:1000;background:rgba(20,25,28,.55);display:none;align-items:flex-start;justify-content:center;padding:5vh 16px;overflow-y:auto">
-  <div style="background:#fff;border-radius:14px;max-width:680px;width:100%;padding:18px 20px;box-shadow:0 24px 60px -20px rgba(0,0,0,.5);display:flex;flex-direction:column;gap:14px">
+  <div style="background:var(--surf);border-radius:14px;max-width:680px;width:100%;padding:18px 20px;box-shadow:0 24px 60px -20px rgba(0,0,0,.5);display:flex;flex-direction:column;gap:14px">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
-      <h2 style="margin:0;font-size:18px">❓ Panduan &amp; Glosarium</h2>
-      <button id="btnHelpClose" title="Tutup" style="min-width:36px;min-height:36px;border-radius:8px;border:none;background:#eceeec;color:#33403a;font-size:16px;font-weight:700;cursor:pointer">✕</button>
+      <h2 style="margin:0;font-size:18px">Panduan &amp; Glosarium</h2>
+      <button class="b2" id="btnHelpClose" title="Tutup" style="min-width:36px;min-height:36px">✕</button>
     </div>
     <div class="card" style="min-width:0">
-    <h2 style="font-size:19px">Panduan</h2>
-    <div class="gdots" id="gDots" style="margin-top:12px"></div>
-    <div style="font-size:12px;color:var(--mut);margin-top:10px">Langkah <span id="gNum">1 / 8</span></div>
-    <h3 style="font-size:18px;margin:4px 0 8px" id="gTitle"></h3>
-    <p id="gBody" style="font-size:14px;line-height:1.6;white-space:pre-line"></p>
-    <div class="look" id="gLook" hidden><strong style="color:var(--teal)">Yang perlu diperhatikan</strong><div id="gLookTxt" style="margin-top:2px;white-space:pre-line"></div></div>
-    <div style="display:flex;gap:8px;margin-top:16px;justify-content:space-between;flex-wrap:wrap">
-      <button class="b2" id="gPrev" style="min-height:44px">← KEMBALI</button>
-      <button class="b1" id="gNext" style="min-height:44px;padding:0 16px;border-radius:8px;border:none">LANJUT →</button>
+      <h2 style="font-size:19px">Panduan</h2>
+      <div class="gdots" id="gDots" style="margin-top:12px"></div>
+      <div style="font-size:12px;color:var(--mut);margin-top:10px">Langkah <span id="gNum">1 / 8</span></div>
+      <h3 style="font-size:18px;margin:4px 0 8px" id="gTitle"></h3>
+      <p id="gBody" style="font-size:14px;line-height:1.6;white-space:pre-line"></p>
+      <div class="look" id="gLook" hidden><strong style="color:var(--teal)">Yang perlu diperhatikan</strong><div id="gLookTxt" style="margin-top:2px;white-space:pre-line"></div></div>
+      <div style="display:flex;gap:8px;margin-top:16px;justify-content:space-between;flex-wrap:wrap">
+        <button class="b2" id="gPrev">← KEMBALI</button>
+        <button class="b1" id="gNext">LANJUT →</button>
+      </div>
     </div>
-  </div>
     <div class="card" style="min-width:0">
-    <h3 style="margin:0 0 8px">Glosarium</h3>
-    <dl class="gloss" id="gloss"></dl>
-    <div class="note">Digital twin ini hanya menampilkan data nyata dari meter — tidak ada nilai fiktif. Sumber: PM5350 (Modbus RTU) → Mosquitto → PostgreSQL → server twin.</div>
-  </div>
+      <h3 style="margin:0 0 8px">Glosarium</h3>
+      <dl class="gloss" id="gloss"></dl>
+      <div class="note">Digital twin ini hanya menampilkan data nyata dari meter — tidak ada nilai fiktif. Sumber: PM5350 (Modbus RTU) → Mosquitto → PostgreSQL → server twin.</div>
+    </div>
   </div>
 </div>
-
-</div><!-- /wrap -->
-</div><!-- /root -->
 
 <script type="module">
 import * as THREE from "three";
@@ -498,18 +543,21 @@ function curVolt() {
   if (S.replay.on && S.hist) { const v = S.hist.series.voltage; return v[S.replay.i] ?? null; }
   return S.last?.voltage ?? null;
 }
+const chip = (el, k, v, cls = "") => { el.innerHTML = `<span class="k">${k}</span><b>${v}</b>`; el.className = "hc " + cls; };
 function updHeader() {
   const p = curPower(), age = Date.now() - S.lastAt;
-  const el = $("#hPln");
-  el.textContent = `PLN ${fmt(p, 2)} W`;
-  el.className = "chip " + (age < 60000 || S.replay.on ? "ok" : "err");
+  chip($("#hPln"), "PLN", `${fmt(p, 2)} W`, age < 60000 || S.replay.on ? "ok" : "err");
+  const v = curVolt();
+  chip($("#hVolt"), "Tegangan", `${fmt(v, 1)} V`, v != null && (v < 200 || v > 240) ? "wrn" : "");
   const bal = S.summary?.token?.balance_kwh;
-  const tk = $("#hTok");
-  tk.textContent = `Token ${fmt(bal, 1)} kWh`;
-  tk.className = "chip " + (bal == null ? "" : bal < 0 ? "wrn" : "ok");
+  chip($("#hTok"), "Token", `${fmt(bal, 1)} kWh`, bal == null ? "" : bal < 0 ? "wrn" : "ok");
+  try { // ROOM_KEYS didefinisikan lebih bawah; updHeader pertama kali dipanggil asinkron
+    const keys = Object.keys(ROOM_KEYS), on = keys.filter(k => roomOn(k)).length;
+    chip($("#hRooms"), "Ruang aktif", `${on}/${keys.length}`);
+  } catch { }
   const mq = $("#hMqtt");
   mq.textContent = "MQTT " + (S.sseErr ? "PUTUS ↻" : S.lastAt && age < 60000 ? "LIVE" : "…");
-  mq.className = "chip" + (S.sseErr ? " err" : "");
+  mq.className = "tag" + (S.sseErr ? " err" : S.lastAt && age < 60000 ? " ok" : "");
   $("#hAge").textContent = "data: " + (age < 60000 ? `${(age/1000).toFixed(0)} s lalu` : S.lastAt ? `${(age/60000).toFixed(0)} mnt lalu` : "menunggu");
   document.title = p != null ? `⚡ ${fmt(p)} W — House Power Twin` : "House Power Twin — PM5350";
 }
@@ -610,11 +658,10 @@ async function pullHA() {
   try {
     const j = await (await fetch("/api/ha/states")).json();
     S.haOK = !!j.connected; S.haEntities = j.entities || [];
-    chip.textContent = S.haOK ? `HA: ${S.haEntities.length} entitas ✓` : "HA: estimasi daya";
-    chip.style.background = S.haOK ? "#dcfce7" : "";
-    chip.style.color = S.haOK ? "#14532d" : "";
-    renderHA(); renderRooms(); updStory();
-  } catch { S.haOK = false; chip.textContent = "HA: ✗"; }
+    chip.innerHTML = S.haOK ? `<span class="k">HA</span><b>${S.haEntities.length} ✓</b>` : `<span class="k">HA</span><b>estimasi daya</b>`;
+    chip.className = "hc " + (S.haOK ? "ok" : "");
+    renderHA(); renderRooms(); updStory(); updHeader();
+  } catch { S.haOK = false; chip.innerHTML = `<span class="k">HA</span><b>✗</b>`; chip.className = "hc err"; }
 }
 pullSummary(); pullHist(); pullHourly(); pullHA();
 setInterval(pullSummary, 15000);
@@ -685,10 +732,32 @@ $("#btnLive").onclick = () => {
   $("#btnLive").classList.toggle("paused", !S.playing);
 };
 $("#btnFull").onclick = () => {
-  const w = $(".view-wrap");
-  if (!document.fullscreenElement) w.requestFullscreen?.().catch(() => {});
+  if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
   else document.exitFullscreen?.();
 };
+$("#btnRefresh").onclick = () => { pullSummary(); pullHist(); pullHourly(); pullHA(); };
+
+/* ==================== PANEL SAMPING (tab) ==================== */
+const panel = $("#panel"), stage = $("#stage");
+function showTab(t) {
+  if (!panel.querySelector(`[data-pane="${t}"]`)) t = "stat";
+  panel.querySelectorAll("[data-pt]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.pt === t)));
+  panel.querySelectorAll("[data-pane]").forEach(s => s.hidden = s.dataset.pane !== t);
+  localStorage.setItem("ht.ptab", t);
+}
+function setPanel(open) {
+  panel.hidden = !open;
+  stage.classList.toggle("pane-open", open);
+  $("#btnPanel").classList.toggle("on", open);
+  localStorage.setItem("ht.panel", open ? "1" : "0");
+  window.dispatchEvent(new Event("twin:layout")); // scene geser agar rumah tak tertutup panel
+}
+panel.querySelector(".ptabs").addEventListener("click", e => { const b = e.target.closest("[data-pt]"); if (b) showTab(b.dataset.pt); });
+$("#btnPanelX").onclick = () => setPanel(false);
+$("#btnPanel").onclick = () => setPanel(panel.hidden);
+document.querySelectorAll(".hud-chips [data-tab]").forEach(b => b.onclick = () => { showTab(b.dataset.tab); setPanel(true); });
+showTab(localStorage.getItem("ht.ptab") || "stat");
+setPanel((localStorage.getItem("ht.panel") ?? (innerWidth >= 1100 ? "1" : "0")) === "1");
 
 /* ==================== TIMELINE ==================== */
 function histEvents() {
@@ -737,7 +806,7 @@ function scrubTo(i) {
   S.replay.on = true; S.replay.i = Math.max(0, Math.min(i, (S.hist?.series.t.length || 1) - 1));
   $("#tlRange").value = S.replay.i;
   $("#tlBadge").textContent = "REPLAY"; $("#tlBadge").className = "pill on";
-  $("#hMode").textContent = "SUMBER: REPLAY";
+  $("#hMode").textContent = "SUMBER: REPLAY"; $("#hMode").className = "hc wrn";
   $("#btnBack").hidden = false;
   $("#tlTNow").textContent = dhm(S.hist.series.t[S.replay.i]) + " WIB";
   updTlFill(); updHeader(); renderKpi(); renderRooms(); updStory(); applyWindows();
@@ -746,9 +815,9 @@ $("#tlRange").addEventListener("input", e => scrubTo(+e.target.value));
 $("#btnBack").onclick = () => {
   S.replay.on = false;
   $("#tlBadge").textContent = "LIVE"; $("#tlBadge").className = "pill off";
-  $("#hMode").textContent = "SUMBER: LIVE";
+  $("#hMode").textContent = "SUMBER: LIVE"; $("#hMode").className = "hc";
   $("#btnBack").hidden = true;
-  $("#tlTNow").textContent = "LIVE";
+  $("#tlTNow").textContent = "LIVE · 24 JAM";
   updHeader(); renderKpi(); renderRooms(); updStory(); applyWindows();
 };
 
@@ -780,10 +849,15 @@ function renderKpi() {
         : "agregat per jam", sp:"" },
     { lb:"Sisa token", v:`${fmt(bal, 1)} kWh`, sub: bal == null ? "" : bal < 0 ? `⚠ minus — ≈ ${fmt(daysLeft,1)} hari` : daysLeft != null ? `≈ ${fmt(daysLeft,1)} hari lagi` : "", sp:"" },
   ];
+  const pf = S.replay.on ? h?.pF?.[S.replay.i] : live?.pF;
+  const kwh7 = (S.summary?.days || []).reduce((a, b) => a + b.kwh, 0);
+  cards.push(
+    { lb:"Power factor", v: fmt(pf, 2), sub: pf == null ? "" : Math.abs(pf) < 0.85 ? "rendah — boros arus" : "baik (≥ 0,85)", sp: spark(h?.pF, 64, 24, "#0f766e") },
+    { lb:"8 hari terakhir", v:`${fmt(kwh7 || null, 1)} kWh`, sub: kwh7 ? `≈ Rp ${fmt(kwh7 * tar)} · rata2 ${fmt(kwh7 / Math.max(1, S.summary.days.length), 1)} kWh/hr` : "agregat harian", sp:"" },
+  );
   $("#kpis").innerHTML = cards.map(c =>
     `<div class="kpi"><div class="lb">${c.lb}</div><div class="row"><div class="v">${c.v}</div>${c.sp}</div><div class="sub">${c.sub}</div></div>`).join("");
-  const kwh7 = (S.summary?.days || []).reduce((a, b) => a + b.kwh, 0);
-  $("#estSub").textContent = kwh7 ? `Pemakaian 8 hari terakhir ≈ ${fmt(kwh7, 1)} kWh ≈ Rp ${fmt(kwh7 * tar)} · tarif bisa diubah di bagian Kendali & Token.` : "Menunggu data agregat…";
+  $("#estSub").textContent = kwh7 ? `Pemakaian 8 hari terakhir ≈ ${fmt(kwh7, 1)} kWh ≈ Rp ${fmt(kwh7 * tar)}.` : "Menunggu data agregat…";
   $("#tokBig").textContent = fmt(bal, 1);
   $("#tokSub").textContent = S.summary?.token?.updated_at ? "diperbarui " + dhm(S.summary.token.updated_at) + " WIB" : "";
 }
@@ -807,7 +881,7 @@ function updStory() {
   if (v != null && v < 200) t += " — ⚠ tegangan rendah (sag)";
   else if (v != null && v > 240) t += " — ⚠ tegangan tinggi (swell)";
   else t += " — kondisi normal";
-  const onCnt = ["rt","dapur","km2","kamar1","kamar2"].filter(k => roomOn(k)).length;
+  const onCnt = Object.keys(ROOM_KEYS).filter(k => roomOn(k)).length; // sama dgn chip RUANG AKTIF
   if (S.haOK) t += ` · ${onCnt} ruangan menyala`;
   const bal = S.summary?.token?.balance_kwh;
   if (bal != null && bal < 0) t += ` · ⚠ token minus ${fmt(bal,1)} kWh, segera isi!`;
@@ -911,8 +985,8 @@ function renderRooms() {
   let host = $("#roomList");
   if (!host) {
     host = document.createElement("div");
-    host.innerHTML = `<div class="card"><h3 style="margin:0 0 4px">Status Ruangan &amp; Beban</h3>` +
-      `<div style="font-size:12px;color:var(--mut)">HA = status nyata · est = alokasi dari daya terukur · beacon di scene 3D mengikuti tabel ini</div>` +
+    host.innerHTML = `<div class="sec"><h3>Status ruangan &amp; beban</h3>` +
+      `<div style="font-size:11.5px;color:var(--mut)">HA = status nyata · est = alokasi dari daya terukur · beacon di scene 3D mengikuti tabel ini</div>` +
       `<div id="roomList"></div></div>`;
     $("#roomMount").appendChild(host);
     host = host.querySelector("#roomList");
@@ -969,6 +1043,7 @@ $("#chCards").addEventListener("click", e => {
 function drawBigChart() {
   const m = METRICS[S.metric], s = S.hist?.series?.[m.key], t = S.hist?.series?.t;
   const svg = $("#bigChart");
+  $("#chTitle").textContent = `${m.label} — 24 jam`;
   if (!s || !s.length) { svg.innerHTML = `<text x="320" y="114" text-anchor="middle" font-size="13" fill="#6a746f">Menunggu data riwayat…</text>`; return; }
   const X0 = 44, X1 = 636, Y0 = 10, Y1 = 200, N = 120;
   const pts = []; for (let i = 0; i < N; i++) pts.push(s[Math.floor(i / (N - 1) * (s.length - 1))]);
@@ -980,7 +1055,7 @@ function drawBigChart() {
   let grid = "", poly = "";
   for (let g = 0; g <= 4; g++) {
     const v = lo + (hi - lo) * g / 4, y = sy(v);
-    grid += `<line x1="${X0}" x2="${X1}" y1="${y}" y2="${y}" stroke="#e3e7e4"/>` +
+    grid += `<line x1="${X0}" x2="${X1}" y1="${y}" y2="${y}" style="stroke:var(--grid)"/>` +
       `<text x="${X0-6}" y="${y+4}" text-anchor="end" font-size="11" fill="#6a746f" font-family="IBM Plex Mono,monospace">${fmt(v, m.d > 0 ? 1 : 0)}</text>`;
   }
   let lastX = null, lastIdx = -99;
@@ -992,7 +1067,7 @@ function drawBigChart() {
     lastX = x; lastIdx = i;
   });
   svg.innerHTML = grid +
-    `<line x1="${X0}" x2="${X1}" y1="${Y1}" y2="${Y1}" stroke="#d5dad6"/>` +
+    `<line x1="${X0}" x2="${X1}" y1="${Y1}" y2="${Y1}" style="stroke:var(--line)"/>` +
     `<path d="${poly}" fill="none" stroke="${m.color}" stroke-width="2"/>` +
     `<text x="${X0}" y="222" font-size="11" fill="#6a746f" font-family="IBM Plex Mono,monospace">${hm(t[0])}</text>` +
     `<text x="${X1}" y="222" text-anchor="end" font-size="11" fill="#6a746f" font-family="IBM Plex Mono,monospace">${hm(t[t.length-1])}</text>` +
@@ -1013,7 +1088,7 @@ function drawBigChart() {
     const ln = document.createElementNS("http://www.w3.org/2000/svg", "line");
     ln.setAttribute("x1", sx(i)); ln.setAttribute("x2", sx(i));
     ln.setAttribute("y1", Y0); ln.setAttribute("y2", Y1);
-    ln.setAttribute("stroke", "#1d2327"); ln.setAttribute("stroke-dasharray", "3 3"); ln.setAttribute("opacity", "0.6");
+    ln.setAttribute("style", "stroke:var(--ink)"); ln.setAttribute("stroke-dasharray", "3 3"); ln.setAttribute("opacity", "0.6");
     ln.setAttribute("class", "hoverline");
     svg.appendChild(ln);
   };
@@ -1036,7 +1111,7 @@ function renderHeat() {
     html += `<div class="hl">${["Min","Sen","Sel","Rab","Kam","Jum","Sab"][dl.getUTCDay()]}</div>`;
     for (let h = 0; h < 24; h++) {
       const v = byCell.get(dayTs + ":" + h);
-      if (v == null) { html += `<div class="hc" style="background:#f0f2f0"></div>`; continue; }
+      if (v == null) { html += `<div class="hc" style="background:var(--heat0)"></div>`; continue; }
       const a = 0.15 + 0.85 * Math.min(1, v / mx);
       html += `<div class="hc" style="background:rgba(14,107,106,${a.toFixed(2)})" title="${fmt(v,2)} kWh">${v >= 1 ? fmt(v,1) : ""}</div>`;
     }
@@ -1168,13 +1243,13 @@ $("#btnPng").onclick = () => {
 /* ==================== PANDUAN ==================== */
 const TOUR = [
   { t:"Baca scene 3D", b:"Geser untuk memutar, scroll untuk zoom, arahkan kursor ke ruangan untuk melihat namanya, klik lantai ruangan untuk membuka kartu perangkat — lengkap dengan tombol nyalakan/matikan.\n\nRumah adalah cutaway sesuai skema asli 6×10 m: kolom kiri teras → ruang tamu → dapur (pintu langsung tembus), kolom kanan carport → kamar 1 (3×2,5) → KM 1 (3×1) → kamar 2 (3×3,5), plus KM 2 (1,5×0,5) di sudut dapur.", look:"Nama ruangan hanya muncul saat kursor melayang di atasnya (di layar sentuh: lewat kartu popup). Titik biru bergerak = aliran energi dari meter PLN (bisa dinyalakan/matikan lewat tombol ⚡ ALIRAN, standar mati). Dua teknisi mini masuk lewat pintu dan memeriksa tiap ruangan — gelembung di atas kepala mereka menunjukkan perkiraan pemakaian. Tombol 🎬 SINEMA membuat kamera mengorbit otomatis." },
-  { t:"Mode dinding & atap", b:"Tombol 🧱 POTONGAN/PENUH mengubah tinggi dinding — mode potongan membuat semua ruangan terlihat dari atas.\n\nTombol 🏠 ATAP menampilkan atap datar transparan.", look:"Pada mode PENUH, bukaan pintu depan tetap terlihat — satu-satunya jalan masuk, tepat menghadap ruang tamu." },
-  { t:"Beacon & status ruangan", b:"Bola di atas tiap ruangan adalah beacon LAMPU: hijau = lampu NYALA, abu = mati, merah = HA unavailable (perangkat tak terhubung — tidak ditebak).\n\nKamar 2 punya dua titik: biru = Lampu Biru, putih = Lampu Putih — jadi kelihatan lampu mana yang nyala.\n\nPerangkat bertanda HA = status nyata; bertanda est = perkiraan dari alokasi daya terukur. Bukan indikator beban: pemakaian daya lihat di Monitoring Sensor & tabel Status Ruangan di bawah.", look:"Tabel Status Ruangan di bawah scene harus cocok dengan beacon." },
-  { t:"Timeline putar ulang", b:"Kartu 'Putar Ulang 24 Jam' menampilkan riwayat daya 24 jam terakhir dari PostgreSQL.\n\nGeser slider atau klik tanda ● untuk melompat ke saat kejadian.", look:"Tanda biru = tegangan menyimpang, oranye = lonjakan beban. Saat replay, seluruh tampilan mengikuti waktu itu." },
-  { t:"KPI ber-sparkline", b:"Kartu di bawah timeline: daya, tegangan, arus, frekuensi, kWh hari ini, dan sisa token.\n\nSparkline = 24 jam terakhir, angka = nilai saat ini (atau nilai replay).", look:"Jika token minus, kartu menampilkan perkiraan berapa hari lagi sebelum menggantung." },
-  { t:"Tab SENSOR", b:"Kartu kanal V/A/W/Hz dengan status NORMAL/PERIKSA, grafik 24 jam dengan kursor detail, dan peta panas konsumsi 7 hari × 24 jam. Data 24 jam bisa diunduh sebagai CSV; denah 3D sebagai PNG.", look:"Peta panas memakai data agregat per jam — jam sibuk tampak paling gelap." },
-  { t:"Kendali & Token", b:"Nyalakan/matikan lampu lewat Home Assistant, isi token prabayar, dan atur tarif listrik — semuanya di bawah denah. Ada pula kalkulator simulasi biaya per perangkat (kWh & Rp per hari/bulan).", look:"Token dikirim ke token_manager (penulis tunggal tabel meter_tokens) — bukan ditulis langsung ke DB." },
-  { t:"Log kejadian", b:"Saat twin terbuka, sistem memantau SSE tiap detik: sag/swell tegangan, frekuensi keluar batas, lonjakan beban, dan reset meter.", look:"Filter PERINGATAN menyembunyikan catatan rutin." },
+  { t:"Mode dinding & atap", b:"Tombol ☾/☀ di header mengganti suasana siang/malam (lampu jalan & jendela menyala di malam hari).\n\nTombol 🧱 POTONGAN/PENUH mengubah tinggi dinding — mode potongan membuat semua ruangan terlihat dari atas.\n\nTombol 🏠 ATAP menampilkan atap datar transparan.", look:"Pada mode PENUH, bukaan pintu depan tetap terlihat — satu-satunya jalan masuk, tepat menghadap ruang tamu." },
+  { t:"Beacon & status ruangan", b:"Bola di atas tiap ruangan adalah beacon LAMPU: hijau = lampu NYALA, abu = mati, merah = HA unavailable (perangkat tak terhubung — tidak ditebak).\n\nKamar 2 punya dua titik: biru = Lampu Biru, putih = Lampu Putih — jadi kelihatan lampu mana yang nyala.\n\nPerangkat bertanda HA = status nyata; bertanda est = perkiraan dari alokasi daya terukur. Bukan indikator beban: pemakaian daya lihat di Panel → tab Ruang.", look:"Tabel Status Ruangan (Panel → Ruang) harus cocok dengan beacon. Chip RUANG AKTIF di atas = jumlah ruangan yang sedang memakai listrik." },
+  { t:"Timeline putar ulang", b:"Bilah di bawah scene menampilkan riwayat daya 24 jam terakhir dari PostgreSQL. ⏸ JEDA LIVE membekukan pembacaan.\n\nGeser slider atau klik tanda ● untuk melompat ke saat kejadian.", look:"Tanda biru = tegangan menyimpang, oranye = lonjakan beban. Saat replay, seluruh tampilan mengikuti waktu itu." },
+  { t:"Chip HUD & KPI", b:"Chip di kiri atas (PLN, tegangan, token, ruang aktif, HA, sumber) bisa diklik untuk membuka tab panel yang relevan.\n\nPanel → Statistik berisi 8 ubin KPI: daya, tegangan, arus, frekuensi, kWh hari ini, sisa token, power factor, dan 8 hari terakhir.\n\nSparkline = 24 jam terakhir, angka = nilai saat ini (atau nilai replay).", look:"Jika token minus, kartu menampilkan perkiraan berapa hari lagi sebelum menggantung." },
+  { t:"Grafik & peta panas", b:"Panel → Statistik: kartu kanal V/A/W/Hz dengan status NORMAL/PERIKSA, grafik 24 jam dengan kursor detail, dan peta panas konsumsi 7 hari × 24 jam. Data 24 jam bisa diunduh sebagai CSV; denah 3D sebagai PNG.", look:"Peta panas memakai data agregat per jam — jam sibuk tampak paling gelap." },
+  { t:"Kendali & Token", b:"Nyalakan/matikan lampu lewat Home Assistant, isi token prabayar, dan atur tarif listrik — semuanya di Panel → Ruang & Token. Ada pula kalkulator simulasi biaya per perangkat (kWh & Rp per hari/bulan).", look:"Token dikirim ke token_manager (penulis tunggal tabel meter_tokens) — bukan ditulis langsung ke DB." },
+  { t:"Log kejadian", b:"Panel → Aktivitas. Saat twin terbuka, sistem memantau SSE tiap detik: sag/swell tegangan, frekuensi keluar batas, lonjakan beban, dan reset meter.", look:"Filter PERINGATAN menyembunyikan catatan rutin." },
 ];
 let gStep = 0;
 function renderTour() {
@@ -1241,10 +1316,10 @@ const VIEWS = {
   iso:   { p:[8.5, 10, -11],  t:[0, 0.5, 0] },
   atas:  { p:[0, 17, 0.01],   t:[0, 0, 0] },
 };
-function fitCamera() { // pastikan rumah+halaman (~16 m) muat selebar layar
+function fitCamera(aspect = camera.aspect, hScale = 1) { // rumah+halaman (~16 m) muat di area yang tak tertutup panel
   const halfW = 8.2, halfH = 7.5;
-  const vFov = THREE.MathUtils.degToRad(camera.fov);
-  const hFov = 2 * Math.atan(Math.tan(vFov / 2) * camera.aspect);
+  const vFov = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * hScale);
+  const hFov = 2 * Math.atan(Math.tan(vFov / 2) * aspect);
   const dist = Math.max(halfW / Math.tan(hFov / 2), halfH / Math.tan(vFov / 2));
   const dir = new THREE.Vector3().subVectors(camera.position, controls.target).normalize();
   camera.position.copy(controls.target).addScaledVector(dir, dist);
@@ -1252,7 +1327,8 @@ function fitCamera() { // pastikan rumah+halaman (~16 m) muat selebar layar
 function setView(k) {
   const v = VIEWS[k]; if (!v) return;
   camera.position.set(...v.p); controls.target.set(...v.t);
-  fitCamera();
+  document.querySelectorAll("[data-view]").forEach(b => b.classList.toggle("on", b.dataset.view === k));
+  resize();
 }
 setView("iso");
 document.querySelectorAll("[data-view]").forEach(b => b.onclick = () => setView(b.dataset.view));
@@ -1266,36 +1342,124 @@ document.querySelectorAll("[data-view]").forEach(b => b.onclick = () => setView(
   };
 }
 
-const hemi = new THREE.HemisphereLight(0xbfd4ff, 0x1a2035, 0.9); scene.add(hemi);
-const sun = new THREE.DirectionalLight(0xfff2d8, 1.6);
-sun.position.set(10, 14, -6); sun.castShadow = true;
+const hemi = new THREE.HemisphereLight(0xdfefff, 0x6b8f4e, 1.0); scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xfff4e0, 1.9);
+sun.position.set(10, 16, -8); sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
-Object.assign(sun.shadow.camera, { left:-12, right:12, top:12, bottom:-12, far:50 });
+Object.assign(sun.shadow.camera, { left:-13, right:13, top:13, bottom:-13, far:60 });
+sun.shadow.bias = -0.0004;
 sun.shadow.camera.updateProjectionMatrix();
 scene.add(sun);
 
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.MeshStandardMaterial({ color:0x39463a, roughness:1 }));
-ground.rotation.x = -Math.PI/2; ground.position.set(0, -0.02, 0); ground.receiveShadow = true;
-scene.add(ground);
-const road = new THREE.Mesh(new THREE.PlaneGeometry(40, 2.4), new THREE.MeshStandardMaterial({ color:0x3a3a42, roughness:1 }));
-road.rotation.x = -Math.PI/2; road.position.set(0, -0.01, -(CZ + 1.2)); road.receiveShadow = true; scene.add(road);
-for (let i = -3; i <= 3; i++) {
-  const s = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.14), new THREE.MeshBasicMaterial({ color:0xd8d8c0 }));
-  s.rotation.x = -Math.PI/2; s.position.set(i * 2.6, 0, -(CZ + 1.2)); scene.add(s);
+/* ---- tekstur prosedural (gaya low-poly ala Ruang, tanpa file gambar) ---- */
+function canvasTex(w, h, draw) {
+  const cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+  draw(cv.getContext("2d"), w, h);
+  const t = new THREE.CanvasTexture(cv);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  return t;
 }
-const fenceMat = new THREE.MeshStandardMaterial({ color:0x5a5f7a, roughness:0.8 });
+function plankTex(base, seam) { // lantai kayu: papan berselang-seling
+  return canvasTex(256, 256, (c, w, h) => {
+    c.fillStyle = seam; c.fillRect(0, 0, w, h);
+    const rh = h / 8;
+    for (let r = 0; r < 8; r++) {
+      let x = -((r * 53) % 96), k = r;
+      while (x < w) {
+        const len = 96 + ((k * 29) % 3) * 24;
+        c.fillStyle = base; c.fillRect(x + 1.5, r * rh + 1.5, len - 3, rh - 3);
+        c.fillStyle = k % 3 === 0 ? "rgba(0,0,0,.10)" : k % 3 === 1 ? "rgba(255,255,255,.08)" : "rgba(0,0,0,.03)";
+        c.fillRect(x + 1.5, r * rh + 1.5, len - 3, rh - 3);
+        x += len; k++;
+      }
+    }
+  });
+}
+function tileTex(base, grout, n = 4) { // keramik: kotak + nat
+  return canvasTex(128, 128, (c, w) => {
+    c.fillStyle = grout; c.fillRect(0, 0, w, w);
+    const s = w / n;
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+      c.fillStyle = base; c.fillRect(i * s + 1.5, j * s + 1.5, s - 3, s - 3);
+      if ((i + j) % 2) { c.fillStyle = "rgba(0,0,0,.05)"; c.fillRect(i * s + 1.5, j * s + 1.5, s - 3, s - 3); }
+    }
+  });
+}
+const TEX = {
+  wood:  plankTex("#c98a52", "#8a5630"),
+  wood2: plankTex("#b97c4a", "#7e4d2a"),
+  tile:  tileTex("#ece6d8", "#c9c1ae"),
+  bath:  tileTex("#dfeef3", "#a9c3cc", 6),
+  terra: tileTex("#c8775a", "#9a5640", 3),
+  conc:  tileTex("#cfcbc2", "#b5b0a5", 2),
+  pave:  tileTex("#dcd6c8", "#c3bcab", 4),
+};
+const texRep = (t, rx, ry) => { const c = t.clone(); c.repeat.set(rx, ry); c.needsUpdate = true; return c; };
+
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(90, 90), new THREE.MeshStandardMaterial({ color:0x8cc66d, roughness:1 }));
+ground.rotation.x = -Math.PI/2; ground.position.set(0, -0.03, 0); ground.receiveShadow = true;
+scene.add(ground);
+const flat = (w, d, mat, x, z, y = -0.01) => {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat);
+  m.rotation.x = -Math.PI/2; m.position.set(x, y, z); m.receiveShadow = true; scene.add(m); return m;
+};
+// halaman berpaving di sekeliling rumah + trotoar + jalan aspal
+flat(7.6, 11.2, new THREE.MeshStandardMaterial({ map:texRep(TEX.pave, 5, 7), roughness:0.95 }), 0, 0.3, -0.02);
+flat(44, 1.6, new THREE.MeshStandardMaterial({ map:texRep(TEX.pave, 28, 1), roughness:0.95 }), 0, -(CZ + 0.8), -0.015);
+const curb = new THREE.Mesh(new THREE.BoxGeometry(44, 0.1, 0.14), new THREE.MeshStandardMaterial({ color:0xb9b4a8, roughness:0.9 }));
+curb.position.set(0, 0.02, -(CZ + 1.62)); curb.receiveShadow = true; scene.add(curb);
+const road = flat(44, 3.2, new THREE.MeshStandardMaterial({ color:0x3b3e44, roughness:1 }), 0, -(CZ + 3.3), -0.012);
+for (let i = -6; i <= 6; i++) flat(1.4, 0.14, new THREE.MeshBasicMaterial({ color:0xe8dfb4 }), i * 3.4, -(CZ + 3.3), -0.005);
+// pagar depan
+const fenceMat = new THREE.MeshStandardMaterial({ color:0x50555c, roughness:0.7 });
 for (let i = 0; i < 12; i++) {
   const p = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.55, 0.08), fenceMat);
   p.position.set(-CX + 0.25 + i * 0.5, 0.275, -CZ); p.castShadow = true; scene.add(p);
 }
 const rail = new THREE.Mesh(new THREE.BoxGeometry(6, 0.07, 0.06), fenceMat);
 rail.position.set(0, 0.5, -CZ); scene.add(rail);
+// pohon low-poly (kanopi ikosahedron flat-shaded)
+const trunkMat = new THREE.MeshStandardMaterial({ color:0x7a4b2a, roughness:0.9, flatShading:true });
+const leafMats = [0x4f9a3c, 0x5aa846, 0x447f34].map(c => new THREE.MeshStandardMaterial({ color:c, roughness:0.85, flatShading:true }));
+function tree(x, z, s = 1, k = 0) {
+  const g = new THREE.Group();
+  const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.11, 1.0, 6), trunkMat); tr.position.y = 0.5; tr.castShadow = true;
+  const c1 = new THREE.Mesh(new THREE.IcosahedronGeometry(0.75, 0), leafMats[k % 3]); c1.position.y = 1.45; c1.castShadow = true;
+  const c2 = new THREE.Mesh(new THREE.IcosahedronGeometry(0.5, 0), leafMats[(k + 1) % 3]); c2.position.set(0.3, 1.95, -0.1); c2.castShadow = true;
+  g.add(tr, c1, c2); g.position.set(x, 0, z); g.scale.setScalar(s); g.rotation.y = k * 1.3; scene.add(g);
+}
+[[-5.3,-1.6,1.15],[-6.1,2.6,1.3],[-5.2,6.4,1.05],[5.4,-2.2,1.2],[6.0,2.1,1.35],[5.3,6.7,1.1],[-1.6,7.4,1.2],[2.4,7.7,1.0],[-9,-0.5,1.5],[9.2,4,1.5]]
+  .forEach(([x, z, s], i) => tree(x, z, s, i));
+// pot tanaman di teras
+const potMat = new THREE.MeshStandardMaterial({ color:0xb4643c, roughness:0.8, flatShading:true });
+for (const [x, z] of [[3.25, 0.35], [5.75, 0.35], [5.75, 2.65]]) {
+  const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.1, 0.24, 7), potMat); pot.position.set(x - CX, 0.12, z - CZ); pot.castShadow = true;
+  const leaf = new THREE.Mesh(new THREE.IcosahedronGeometry(0.2, 0), leafMats[0]); leaf.position.set(x - CX, 0.4, z - CZ); leaf.castShadow = true;
+  scene.add(pot, leaf);
+}
+// lampu jalan (menyala saat tema malam)
+const streetLamps = [];
+for (const x of [-4.8, 4.8]) {
+  const z = -(CZ + 1.45);
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 2.7, 6), fenceMat); pole.position.set(x, 1.35, z); pole.castShadow = true;
+  const arm = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.7), fenceMat); arm.position.set(x, 2.68, z - 0.32);
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.08, 0.3), new THREE.MeshStandardMaterial({ color:0xf3ecd2, emissive:0xffe7a8, emissiveIntensity:0 }));
+  head.position.set(x, 2.62, z - 0.62);
+  const light = new THREE.PointLight(0xffd99a, 0, 9, 1.6); light.position.set(x, 2.4, z - 0.62);
+  scene.add(pole, arm, head, light); streetLamps.push({ head, light });
+}
 
 // lantai ruangan (klik → info)
 const floorMeshes = [];
+const FLOOR_TEX = { // [tekstur, ukuran 1 ulangan (m)]
+  rt:[TEX.wood, 1.8], kamar1:[TEX.wood2, 1.8], kamar2:[TEX.wood2, 1.8], dapur:[TEX.tile, 1.2],
+  km1:[TEX.bath, 1], km2:[TEX.bath, 1], teras:[TEX.terra, 1.2], carport:[TEX.conc, 1.5],
+};
 for (const r of ROOMS) {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(r.x2 - r.x1, 0.1, r.z2 - r.z1),
-    new THREE.MeshStandardMaterial({ color:r.c, roughness:0.9 }));
+  const fw = r.x2 - r.x1, fd = r.z2 - r.z1;
+  const [tex, per] = FLOOR_TEX[r.id] || [TEX.wood, 1.6];
+  const m = new THREE.Mesh(new THREE.BoxGeometry(fw, 0.1, fd),
+    new THREE.MeshStandardMaterial({ map:texRep(tex, fw / per, fd / per), roughness:0.85 }));
   m.position.set((r.x1 + r.x2)/2 - CX, 0.05, (r.z1 + r.z2)/2 - CZ);
   m.receiveShadow = true; m.userData.room = r;
   scene.add(m); floorMeshes.push(m);
@@ -1316,8 +1480,8 @@ const WALLS = [ // dicerminkan sumbu X (x -> 6-x)
   ["z",9.5,5.6,6,1],["z",9.5,4.5,4.9,1],["x",4.5,9.5,10,1],
 ];
 const wallGroup = new THREE.Group(); scene.add(wallGroup);
-const wallMatX = new THREE.MeshStandardMaterial({ color:0xd9dee8, roughness:0.85 });
-const wallMatIn = new THREE.MeshStandardMaterial({ color:0xb9bfd0, roughness:0.9 });
+const wallMatX = new THREE.MeshStandardMaterial({ color:0xf1ebdd, roughness:0.85 });
+const wallMatIn = new THREE.MeshStandardMaterial({ color:0xe7e0cf, roughness:0.9 });
 const wallMeshes = [];
 for (const [ax, p, a1, a2, inner] of WALLS) {
   const len = a2 - a1, c = (a1 + a2)/2;
@@ -1403,7 +1567,7 @@ function applyWindows() {
   for (const key of Object.keys(winMats)) {
     const on = roomLightOn(key);
     winMats[key].emissiveIntensity = on ? 1.4 : 0;
-    winMats[key].color.set(on ? 0xffe9a8 : 0x27354f);
+    winMats[key].color.set(on ? 0xffe9a8 : THEMES[curTheme()].win);
     roomLights[key].intensity = on ? 14 : 0;
   }
 }
@@ -1442,17 +1606,17 @@ function box(x, z, w, d, h, color, y = 0) {
   furn.add(m); return m;
 }
 // mobil di carport (kiri depan)
-box(1.5,1.5,1.7,3.6,0.55,0x9aa3b5); box(1.5,1.2,1.5,1.8,0.45,0x8a93a8,0.55);
+box(1.5,1.5,1.7,3.6,0.55,0xc23b32); box(1.5,1.2,1.5,1.8,0.45,0xa8cbe0,0.55);
 // teras: kursi + meja kecil
-box(5.4,0.7,0.5,0.5,0.45,0x7a5230); box(3.6,0.7,0.5,0.5,0.45,0x7a5230); box(4.5,0.8,0.55,0.55,0.4,0x5e4023);
+box(5.4,0.7,0.5,0.5,0.45,0xa8743f); box(3.6,0.7,0.5,0.5,0.45,0xa8743f); box(4.5,0.8,0.55,0.55,0.4,0x8a5a33);
 // ruang tamu: sofa L + meja + TV di dinding kiri
-box(5.5,4.8,0.8,1.9,0.5,0x3d4f7a); box(4.3,6.05,1.9,0.8,0.5,0x3d4f7a); box(4.5,4.8,0.7,1.2,0.35,0x5e4023); box(3.12,4.6,0.12,1.4,0.75,0x11131f);
+box(5.5,4.8,0.8,1.9,0.5,0x4f6fa8); box(4.3,6.05,1.9,0.8,0.5,0x4f6fa8); box(4.5,4.8,0.7,1.2,0.35,0x8a5a33); box(3.12,4.6,0.12,1.4,0.75,0x11131f);
 // kamar 1: kasur + lemari
-box(1.8,4.3,1.2,1.9,0.45,0x8a6d9e); box(0.35,3.4,0.5,1.2,1.8,0x4a3d5e);
+box(1.8,4.3,1.2,1.9,0.45,0xe9e2d0); box(1.8,4.75,1.2,1.0,0.47,0x6f9fd8); box(0.35,3.4,0.5,1.2,1.8,0x9a6a3e);
 // kamar 2: kasur + lemari + meja belajar
-box(1.8,8.6,1.2,1.9,0.45,0x9e8a6d); box(0.35,9.4,0.5,1.0,1.8,0x4a3d5e); box(2.5,7.1,0.5,1.2,0.75,0x5e4023);
+box(1.8,8.6,1.2,1.9,0.45,0xe9e2d0); box(1.8,8.15,1.2,1.0,0.47,0xe28a5b); box(0.35,9.4,0.5,1.0,1.8,0x9a6a3e); box(2.5,7.1,0.5,1.2,0.75,0x8a5a33);
 // dapur: meja sepanjang dinding kanan + kulkas
-box(5.6,8,0.7,2.6,0.85,0x6e7686); box(3.45,9.4,0.6,0.6,0.9,0x3a3f4a,0.85);
+box(5.6,8,0.7,2.6,0.85,0xd8d2c4); box(3.45,9.4,0.6,0.6,1.75,0xe6e9ec); // kulkas berdiri di lantai
 // KM 1: kloset + bak mandi; KM 2: shower
 box(0.5,6.15,0.4,0.6,0.4,0xe8e8ee); box(2.4,6.1,0.6,0.4,0.3,0xbfd8e8); box(5.25,9.72,0.5,0.3,0.3,0xbfd8e8);
 // kotak meter PLN di dinding depan dekat pintu
@@ -1463,23 +1627,47 @@ const meterLed = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 8), new THREE
 meterLed.position.set(3.7 - CX + 0.1, 1.5, 3 - T/2 - 0.18); scene.add(meterLed);
 
 // label ruangan
-function makeLabel(text, color = "#dfe6ff", px = 15, sub = null) {
-  const pad = 14, cv = document.createElement("canvas"), c2 = cv.getContext("2d");
-  const f = `${px}px "IBM Plex Sans", sans-serif`;
-  c2.font = f; const w = Math.ceil(c2.measureText(text).width) + pad * 2;
-  let h = px + pad * 2;
-  if (sub) { c2.font = `${Math.round(px * 0.68)}px "IBM Plex Sans", sans-serif`; h += Math.round(px * 0.8); }
+// Label ala Ruang. style: "chip" = kotak gelap teks mono; "bubble" = gelembung putih bergaris tegas;
+// "dashed" = gelembung garis putus-putus (aktivitas santai). Kanvas 2x agar tajam.
+function makeLabel(text, color = "#f2f4f2", px = 15, sub = null, style = "chip") {
+  const R = 2, font = (sz, wt) => `${wt} ${sz * R}px "IBM Plex Mono", monospace`;
+  const cv = document.createElement("canvas"), c2 = cv.getContext("2d");
+  const spx = Math.round(px * 0.72), pad = 9 * R;
+  c2.font = font(px, 600); let tw = c2.measureText(text).width;
+  if (sub) { c2.font = font(spx, 400); tw = Math.max(tw, c2.measureText(sub).width); }
+  const w = Math.ceil(tw) + pad * 2, h = Math.ceil((px + (sub ? spx + 5 : 0)) * R + pad * 1.3);
   cv.width = w; cv.height = h;
-  c2.fillStyle = "rgba(29,35,39,0.85)";
-  c2.beginPath(); c2.roundRect(1, 1, w - 2, h - 2, 9); c2.fill();
-  c2.strokeStyle = color + "66"; c2.stroke();
-  c2.font = f; c2.fillStyle = color; c2.textAlign = "center"; c2.textBaseline = "middle";
-  c2.fillText(text, w/2, sub ? pad + px/2 : h/2);
-  if (sub) { c2.font = `${Math.round(px * 0.68)}px "IBM Plex Sans", sans-serif`; c2.fillStyle = "#aab3ae"; c2.fillText(sub, w/2, pad + px + Math.round(px * 0.45)); }
-  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map:new THREE.CanvasTexture(cv), depthTest:false, transparent:true }));
-  sp.scale.set(w/90, h/90, 1);
+  const light = style !== "chip";
+  c2.fillStyle = light ? "#fffdf5" : "rgba(24,28,30,0.92)";
+  c2.beginPath(); c2.roundRect(R * 1.5, R * 1.5, w - R * 3, h - R * 3, 3 * R); c2.fill();
+  if (light) { c2.lineWidth = 1.6 * R; c2.strokeStyle = "#1d2327"; if (style === "dashed") c2.setLineDash([5 * R, 3 * R]); c2.stroke(); }
+  c2.textAlign = "center"; c2.textBaseline = "middle";
+  const y1 = sub ? pad * 0.65 + px * R / 2 : h / 2;
+  c2.font = font(px, 600); c2.fillStyle = light ? "#1d2327" : color; c2.fillText(text, w / 2, y1);
+  if (sub) { c2.font = font(spx, 400); c2.fillStyle = light ? "#55605a" : "#aab3ae"; c2.fillText(sub, w / 2, y1 + px * R / 2 + 5 * R + spx * R / 2); }
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map:tex, depthTest:false, transparent:true }));
+  sp.scale.set(w / (90 * R), h / (90 * R), 1); sp.renderOrder = 10;
   return sp;
 }
+// tag dua-bagian ala Ruang: [status][nama]
+function makeTag(status, name, active) {
+  const R = 2, px = 11, pad = 6 * R, gap = 3 * R, f = `600 ${px * R}px "IBM Plex Mono", monospace`;
+  const cv = document.createElement("canvas"), c = cv.getContext("2d");
+  c.font = f;
+  const w1 = Math.ceil(c.measureText(status).width) + pad * 2, w2 = Math.ceil(c.measureText(name).width) + pad * 2, h = (px + 9) * R;
+  cv.width = w1 + gap + w2; cv.height = h;
+  c.font = f; c.textAlign = "center"; c.textBaseline = "middle";
+  c.fillStyle = active ? "#d9f2e3" : "#f4efe0"; c.beginPath(); c.roundRect(0, 0, w1, h, 3 * R); c.fill();
+  c.fillStyle = active ? "#14633e" : "#6b5d3a"; c.fillText(status, w1 / 2, h / 2 + R);
+  c.fillStyle = "#1b1f22"; c.beginPath(); c.roundRect(w1 + gap, 0, w2, h, 3 * R); c.fill();
+  c.fillStyle = "#f2f4f2"; c.fillText(name, w1 + gap + w2 / 2, h / 2 + R);
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map:tex, depthTest:false, transparent:true }));
+  sp.scale.set(cv.width / (90 * R), h / (90 * R), 1); sp.renderOrder = 11;
+  return sp;
+}
+function dropSprite(sp) { if (!sp) return; sp.parent?.remove(sp); sp.material.map?.dispose(); sp.material.dispose(); }
 // label ruangan: tersembunyi standar — muncul hanya saat kursor hover ruangannya
 const roomLbls = new Map();
 for (const r of ROOMS) {
@@ -1530,19 +1718,32 @@ function applyFlows(dt) {
 
 // ==================== TEKNISI MINI (jalan keliling memeriksa pemakaian) ====================
 const ACT_NAMES = { meter:"Meter PLN", teras:"Teras", rt:"Ruang Tamu", km1:"KM 1", kamar1:"Kamar 1", dapur:"Dapur", kamar2:"Kamar 2" };
-function makePerson(color, control = false) {
-  const g = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.22, 4, 8), new THREE.MeshStandardMaterial({ color, roughness:0.6 }));
-  body.position.y = 0.38; body.castShadow = true;
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.085, 12, 10), new THREE.MeshStandardMaterial({ color:0xe8b98a, roughness:0.7 }));
-  head.position.y = 0.64;
-  const legMat = new THREE.MeshStandardMaterial({ color:0x1a2748, roughness:0.8 });
-  const legL = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.22, 0.05), legMat); legL.position.set(0.045, 0.11, 0);
-  const legR = legL.clone(); legR.position.x = -0.045;
-  g.add(body, head, legL, legR);
-  scene.add(g);
-  return { g, legL, legR, bubble:null, control, _btxt:null, st:{ i:0, wait:0 } };
+function makePerson(color, control = false, name = "teknisi") { // karakter voxel ala Ruang
+  const g = new THREE.Group(), body = new THREE.Group();
+  const M = c => new THREE.MeshStandardMaterial({ color:c, roughness:0.7, flatShading:true });
+  const part = (w, h, d, c, x, y, z = 0) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), M(c));
+    m.position.set(x, y, z); m.castShadow = true; body.add(m); return m;
+  };
+  part(0.2, 0.24, 0.13, color, 0, 0.38);           // badan
+  part(0.05, 0.21, 0.07, color, 0.128, 0.37);       // lengan
+  part(0.05, 0.21, 0.07, color, -0.128, 0.37);
+  part(0.16, 0.16, 0.16, 0xe8b98a, 0, 0.585);       // kepala
+  part(0.172, 0.05, 0.172, 0x2b2118, 0, 0.67);      // rambut
+  part(0.18, 0.025, 0.2, 0xf2b705, 0, 0.705, 0.01); // helm proyek
+  const legL = part(0.075, 0.26, 0.085, 0x1f2b44, 0.05, 0.13);
+  const legR = part(0.075, 0.26, 0.085, 0x1f2b44, -0.05, 0.13);
+  body.scale.setScalar(1.6); // karakter ala Ruang sengaja sedikit besar agar terbaca
+  g.add(body); scene.add(g);
+  return { g, legL, legR, bubble:null, tag:null, _tagKey:null, control, name, _btxt:null, st:{ i:0, wait:0 } };
 }
+function setTag(P, status, active) {
+  if (P._tagKey === status) return;
+  dropSprite(P.tag);
+  P.tag = makeTag(status, P.name, active); P.tag.position.set(0, 1.38, 0);
+  P.g.add(P.tag); P._tagKey = status;
+}
+function clearBubble(P) { dropSprite(P.bubble); P.bubble = null; P._btxt = null; }
 // rute melewati bukaan pintu (selaras dgn WALLS): pintu depan x4.1-4.9,
 // dapur x4.1-4.9 @z6.5, kamar1 z3.6-4.4, KM1 z5.7-6.3, kamar2 z7.6-8.4 (x=3)
 const ROUTE_A = [ // dicerminkan sumbu X
@@ -1554,7 +1755,8 @@ const ROUTE_A = [ // dicerminkan sumbu X
   { p:[4.5,4.7] }, { p:[4.5,2.6] }, { p:[4.5,1.0] }, { p:[4.0,0.4] },
 ];
 const ROUTE_B = [ { p:[3.7,2.4] }, { p:[4.8,1.4] }, { p:[3.7,0.8], act:"meter" } ];
-const personA = makePerson(0x0e6b6a, true), personB = makePerson(0xf2b705);
+const personA = makePerson(0x0e8a7e, true, "teknisi · WASD"), personB = makePerson(0xe0802a, false, "teknisi meter");
+setTag(personA, "Siaga", false); setTag(personB, "Patroli", false);
 personA.g.position.set(1.5 - CX, 0, 1.0 - CZ);
 personB.g.position.set(3.7 - CX, 0, 2.4 - CZ);
 // ---- kendali teknisi teal pakai WASD/panah (aktif di tab TWIN) ----
@@ -1584,11 +1786,11 @@ function roomAt(x, z) { // koordinat scene -> ruangan (di bawah kaki)
   const wx = x + CX, wz = z + CZ;
   return ROOMS.find(r => wx >= r.x1 && wx <= r.x2 && wz >= r.z1 && wz <= r.z2) || null;
 }
-function setBubble(P, txt) {
+function setBubble(P, txt, style = "bubble") {
   if (P.bubble && P._btxt === txt) return;
-  if (P.bubble) P.g.remove(P.bubble);
-  P.bubble = makeLabel(txt, "#dfe6ff", 12);
-  P.bubble.position.set(0, 1.05, 0);
+  dropSprite(P.bubble);
+  P.bubble = makeLabel(txt, "#1d2327", 11, null, style);
+  P.bubble.position.set(0, 1.72, 0);
   P.g.add(P.bubble);
   P._btxt = txt;
 }
@@ -1612,12 +1814,12 @@ function updatePerson(P, route, dt, time) {
       else if (!walkBlocked(P.g.position.x, P.g.position.z, P.g.position.x, nz)) P.g.position.z = nz;
       P.g.rotation.y = Math.atan2(mv.x, mv.z);
       const sw = Math.sin(time * 10) * 0.4; P.legL.rotation.x = sw; P.legR.rotation.x = -sw;
-      if (P.bubble) { P.g.remove(P.bubble); P.bubble = null; P._btxt = null; }
+      clearBubble(P); setTag(P, "Dikendalikan", true);
     } else {
       P.legL.rotation.x *= 0.85; P.legR.rotation.x *= 0.85;
       const rm = roomAt(P.g.position.x, P.g.position.z);
-      if (rm) setBubble(P, `${rm.n}: ${fmt(roomW(rm.id))} W · beban rumah ${fmt(curPower())} W`);
-      else if (P.bubble) { P.g.remove(P.bubble); P.bubble = null; P._btxt = null; }
+      if (rm) { setBubble(P, `${rm.n}: ${fmt(roomW(rm.id))} W · rumah ${fmt(curPower())} W`, "dashed"); setTag(P, "Cek", true); }
+      else { clearBubble(P); setTag(P, "Siaga", false); }
     }
     P.g.position.x = Math.max(-2.5, Math.min(8.5, P.g.position.x));
     P.g.position.z = Math.max(-3.5, Math.min(10.5, P.g.position.z));
@@ -1625,7 +1827,7 @@ function updatePerson(P, route, dt, time) {
   }
   if (st.wait > 0) {
     st.wait -= dt;
-    if (st.wait <= 0 && P.bubble) { P.g.remove(P.bubble); P.bubble = null; }
+    if (st.wait <= 0) { clearBubble(P); setTag(P, "Patroli", false); }
   } else {
     const tgt = route[st.i].p;
     const dx = tgt[0] - CX - P.g.position.x, dz = tgt[1] - CZ - P.g.position.z;
@@ -1634,10 +1836,8 @@ function updatePerson(P, route, dt, time) {
       const act = route[st.i].act;
       if (act) {
         st.wait = 2.6;
-        if (P.bubble) P.g.remove(P.bubble);
-        P.bubble = makeLabel(actText(act), "#dfe6ff", 12);
-        P.bubble.position.set(0, 1.05, 0);
-        P.g.add(P.bubble);
+        setBubble(P, actText(act));
+        setTag(P, "Cek", true);
       }
       st.i = (st.i + 1) % route.length;
     } else {
@@ -1652,17 +1852,32 @@ function updatePerson(P, route, dt, time) {
   if (st.wait <= 0) { P.legL.rotation.x *= 0.9; P.legR.rotation.x *= 0.9; }
 }
 
-// langit WIB
-function applySky() {
+// tema siang (light) / malam (dark) — ikut tombol ☾/☀, atau otomatis jam WIB bila belum dipilih
+const THEMES = {
+  light: { sky:0xcfe4f0, fog:[45, 110], grass:0x8cc66d, sunI:1.9, sunC:0xfff4e0, hemiI:1.0, hemiSky:0xdfefff, hemiGnd:0x6b8f4e, lamp:0, win:0x9cc8e4 },
+  dark:  { sky:0x111a24, fog:[30, 90],  grass:0x2b3d2c, sunI:0.28, sunC:0x9ab8ff, hemiI:0.38, hemiSky:0x6a7fb0, hemiGnd:0x101418, lamp:10, win:0x27354f },
+};
+function curTheme() {
+  const t = localStorage.getItem("ht.theme");
+  if (t === "light" || t === "dark") return t;
   const h = new Date(Date.now() + WIB).getUTCHours();
-  const s = h >= 6 && h < 15 ? { sky:0x87b7e8, sunI:1.6, hemiI:0.9, sunC:0xfff2d8 }
-    : h >= 15 && h < 18 ? { sky:0xd88a4a, sunI:1.1, hemiI:0.6, sunC:0xffc48a }
-    : { sky:0x0a0e27, sunI:0.25, hemiI:0.3, sunC:0x9ab8ff };
-  scene.background = new THREE.Color(s.sky);
-  scene.fog = new THREE.Fog(s.sky, 30, 90);
-  sun.intensity = s.sunI; sun.color.set(s.sunC); hemi.intensity = s.hemiI;
+  return h >= 6 && h < 18 ? "light" : "dark";
 }
-applySky(); setInterval(applySky, 60000);
+function applyTheme() {
+  const k = curTheme(), s = THEMES[k];
+  document.documentElement.dataset.theme = k;
+  $("#btnTheme").textContent = k === "light" ? "☾" : "☀";
+  scene.background = new THREE.Color(s.sky);
+  scene.fog = new THREE.Fog(s.sky, ...s.fog);
+  ground.material.color.setHex(s.grass);
+  sun.intensity = s.sunI; sun.color.setHex(s.sunC);
+  hemi.intensity = s.hemiI; hemi.color.setHex(s.hemiSky); hemi.groundColor.setHex(s.hemiGnd);
+  for (const l of streetLamps) { l.light.intensity = s.lamp; l.head.material.emissiveIntensity = s.lamp ? 2 : 0; }
+  applyWindows();
+}
+$("#btnTheme").onclick = () => { localStorage.setItem("ht.theme", curTheme() === "light" ? "dark" : "light"); applyTheme(); };
+$("#btnReset").onclick = () => setView("iso");
+applyTheme(); setInterval(applyTheme, 60000);
 
 // klik ruangan → kartu perangkat melayang (toggle HA langsung dari scene)
 let popRoom = null;
@@ -1743,11 +1958,18 @@ renderer.domElement.addEventListener("pointerleave", () => { hoverRoom = null; r
 
 // resize + loop
 function resize() {
-  const w = mount.clientWidth, h = mount.clientHeight;
+  const w = mount.clientWidth || 800, h = mount.clientHeight || 500;
   renderer.setSize(w, h, false);
-  camera.aspect = w / h; camera.updateProjectionMatrix();
-  fitCamera();
+  camera.aspect = w / h;
+  // panel terbuka: desktop = geser pusat ke kiri, mobile (bottom sheet) = geser ke atas
+  const open = !panel.hidden, mob = innerWidth <= 760;
+  const ix = open && !mob ? Math.min(panel.offsetWidth + 24, w * 0.5) : 0;
+  const iy = open && mob ? Math.min(panel.offsetHeight, h * 0.7) : 0;
+  if (ix || iy) camera.setViewOffset(w, h, ix / 2, iy / 2, w, h); else camera.clearViewOffset();
+  camera.updateProjectionMatrix();
+  fitCamera((w - ix) / (h - iy), (h - iy) / h);
 }
+window.addEventListener("twin:layout", () => resize());
 let rzT = null; // debounce: ResizeObserver bisa beruntun saat layout bergeser
 new ResizeObserver(() => { clearTimeout(rzT); rzT = setTimeout(resize, 120); }).observe(mount);
 resize();
