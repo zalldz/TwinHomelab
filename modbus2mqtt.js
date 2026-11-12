@@ -49,17 +49,12 @@ const logger = winston.createLogger({
 });
 
 // ==================== MQTT CLIENT ====================
+// mqtt.js auto-reconnect sendiri (reconnectPeriod: 5000, tak terbatas).
+// Loop reconnect custom lama gak perlu — malah bikin client duplikat
+// (tiap error bikin client baru, yang lama gak pernah di-end).
 let mqttClient;
-let mqttReconnectAttempts = 0;
-const MAX_MQTT_RECONNECT_ATTEMPTS = 10;
-const MQTT_RECONNECT_DELAY_MS = [2000, 5000, 10000, 15000, 30000];
 
 function connectMQTT() {
-    if (mqttReconnectAttempts >= MAX_MQTT_RECONNECT_ATTEMPTS) {
-        logger.error(`MQTT connection failed after ${MAX_MQTT_RECONNECT_ATTEMPTS} attempts. Check network and broker status.`);
-        return;
-    }
-
     logger.info("Connecting to MQTT broker...");
 
     mqttClient = mqtt.connect(MQTT_CFG.host, {
@@ -69,26 +64,18 @@ function connectMQTT() {
     });
 
     mqttClient.on("connect", () => {
-        mqttReconnectAttempts = 0;
         logger.info(`MQTT connected to ${MQTT_CFG.host}.`);
-        
+
         // Subscribe ke topik jika diperlukan
     });
 
     mqttClient.on("error", (err) => {
-        mqttReconnectAttempts++;
-        const delay = MQTT_RECONNECT_DELAY_MS[Math.min(mqttReconnectAttempts - 1, MQTT_RECONNECT_DELAY_MS.length - 1)];
-        logger.error(`MQTT error: ${err.message}. Attempt ${mqttReconnectAttempts}/${MAX_MQTT_RECONNECT_ATTEMPTS}, reconnecting in ${delay}ms...`);
-        setTimeout(connectMQTT, delay);
+        logger.error(`MQTT error: ${err.message} (auto-reconnect tiap 5s tetap jalan)`);
     });
 
     mqttClient.on("disconnect", (packet) => {
         if (packet?.src !== 'keepalive') {
             logger.warn("MQTT disconnected unexpectedly.");
-            mqttReconnectAttempts++;
-            const delay = MQTT_RECONNECT_DELAY_MS[Math.min(mqttReconnectAttempts - 1, MQTT_RECONNECT_DELAY_MS.length - 1)];
-            logger.info(`Reconnecting in ${delay}ms...`);
-            setTimeout(connectMQTT, delay);
         }
     });
 
