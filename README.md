@@ -1,11 +1,11 @@
-# PM53530 — Powermeter PM5350 → MQTT → PostgreSQL
+# TwinHomelab — Power Meter → MQTT → PostgreSQL → Digital Twin 3D
 
 Pipeline monitoring daya real-time untuk power meter **Schneider PM5350** (Modbus RTU).
 Membaca register meter via serial/RTU, menerbitkan ke MQTT, lalu menyerap ke
 PostgreSQL (TimescaleDB-friendly) untuk penyimpanan & agregasi konsumsi energi.
 
-Bagian dari stack IoT monitoring yang dikerjakan untuk klien BUMN — sama persis
-dengan pola yang dipakai di proyek ONLIMO / WQMS (Modbus RTU/TCP, MQTT, PostgreSQL).
+Berjalan 24/7 di homelab self-hosted — pola arsitektur yang sama dipakai di
+deployment IoT monitoring skala produktif (Modbus RTU/TCP, MQTT, PostgreSQL).
 
 ---
 
