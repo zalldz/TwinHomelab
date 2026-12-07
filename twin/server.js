@@ -294,7 +294,7 @@ app.post("/api/token/set", async (req, res) => {
 
 // ---- Home Assistant (opsional, via REST API) ----
 // Set HASS_URL & HASS_TOKEN di .env (long-lived access token dari profil HA).
-const HA_URL = (process.env.HASS_URL || "http://192.168.1.65:8123").replace(/\/+$/, "");
+const HA_URL = (process.env.HASS_URL || "http://<HA_HOST>:8123").replace(/\/+$/, "");
 const HA_TOKEN = process.env.HASS_TOKEN || "";
 const haCache = { states: null, at: 0, connected: null, checkedAt: 0, error: null };
 const HA_DOMAINS = new Set(["light", "switch", "fan", "media_player", "climate", "cover"]);
